@@ -563,8 +563,8 @@
         })();
 
         // ========== ИНИЦИАЛИЗАЦИЯ SUPABASE ==========
-        const DB_URL = "https://olqwgfesedzrnpwfwqpa.supabase.co";
-        const DB_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9scXdnZmVzZWR6cm5wd2Z3cXBhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAzMTQ4MDAsImV4cCI6MjA4NTg5MDgwMH0.e4x_7SsbZKMEcwj7xzFcmmztTbauOhRy8G5LNDweK1E";
+        const DB_URL = "http://127.0.0.1:54321";
+        const DB_ANON_KEY = "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
         const ABLY_API_KEY = "pYHevw.z2CzIQ:h2xngSLO4hPhPqsM_ZX_VuX4XVhtIeVY3sEwisavycQ";
 
         if (typeof supabase === 'undefined') {
@@ -8203,52 +8203,55 @@ const CAPSULE_POSITIONS = [
                     return;
                 }
                 
-                // Очищаем dataTransfer и передаём файл в общую обработку
-                e.dataTransfer.clearData();
+                // Передаём файл в общую обработку (clearData НЕ вызываем до обработки — может сломать File-объект)
                 processImageFile(file);
+                e.dataTransfer.clearData();
             }, false);
         }
 
         async function processImageFile(file) {
-            console.log('[process-image] === Обработка файла ===', file.name, file.type, file.size);
+            console.log('[process-image] ========== Обработка файла ==========');
+            console.log('[process-image] Файл:', file.name, '| Тип:', file.type, '| Размер:', file.size, 'bytes');
             
             try {
                 // 1. Сжимаем изображение
-                console.log('[process-image] Шаг 1: сжатие через canvas...');
+                console.log('[process-image] [ШАГ 1/4] Сжатие через canvas...');
                 const blob = await compressImageToBlob(file, 1024, 0.7);
-                console.log('[process-image] Сжато до:', blob.size, 'bytes');
+                console.log('[process-image] [ШАГ 1/4 OK] Сжато до:', blob.size, 'bytes', '(' + Math.round(blob.size / 1024) + ' KB)');
                 
                 // 2. Показываем превью
+                console.log('[process-image] [ШАГ 2/4] Создание превью...');
                 const blobUrl = URL.createObjectURL(blob);
                 pendingImage = { url: null, blobUrl: blobUrl, blob: blob };
-                console.log('[process-image] Шаг 2: превью показано');
                 renderAttachmentPreview();
+                console.log('[process-image] [ШАГ 2/4 OK] Превью отображено, blobUrl:', blobUrl.substring(0, 50) + '...');
                 
                 // 3. Загружаем в Supabase Storage
                 const fileName = currentUser.id + '/' + generateUUID() + '.jpg';
-                console.log('[process-image] Шаг 3: загрузка в Storage:', fileName);
+                console.log('[process-image] [ШАГ 3/4] Загрузка в Supabase Storage:', fileName);
                 const { error: uploadError } = await db.storage
                     .from(IMAGE_BUCKET)
                     .upload(fileName, blob, { upsert: false, cacheControl: '31536000' });
                 
                 if (uploadError) {
-                    console.error('[process-image] Ошибка загрузки в Storage:', uploadError);
+                    console.error('[process-image] [ШАГ 3/4 FAIL] Ошибка загрузки в Storage:', uploadError);
+                    console.error('[process-image] Код ошибки:', uploadError.code, '| Details:', uploadError.details);
                     URL.revokeObjectURL(blobUrl);
                     pendingImage = null;
                     renderAttachmentPreview();
                     alert('Не удалось загрузить изображение в хранилище: ' + (uploadError.message || 'неизвестная ошибка'));
                     return;
                 }
-                console.log('[process-image] Загружено в Storage');
+                console.log('[process-image] [ШАГ 3/4 OK] Изображение загружено в Storage');
                 
                 // 4. Получаем публичный URL
-                console.log('[process-image] Шаг 4: получение публичного URL...');
+                console.log('[process-image] [ШАГ 4/4] Получение публичного URL...');
                 const { data: urlData, error: urlError } = db.storage
                     .from(IMAGE_BUCKET)
                     .getPublicUrl(fileName);
                 
                 if (urlError) {
-                    console.error('[process-image] Ошибка получения URL:', urlError);
+                    console.error('[process-image] [ШАГ 4/4 FAIL] Ошибка получения URL:', urlError);
                     URL.revokeObjectURL(blobUrl);
                     pendingImage = null;
                     renderAttachmentPreview();
@@ -8257,7 +8260,7 @@ const CAPSULE_POSITIONS = [
                 }
                 
                 if (!urlData || !urlData.publicUrl) {
-                    console.error('[process-image] Нет publicUrl в ответе');
+                    console.error('[process-image] [ШАГ 4/4 FAIL] Нет publicUrl в ответе. Ответ:', JSON.stringify(urlData));
                     URL.revokeObjectURL(blobUrl);
                     pendingImage = null;
                     renderAttachmentPreview();
@@ -8266,16 +8269,18 @@ const CAPSULE_POSITIONS = [
                 }
                 
                 const imageUrl = urlData.publicUrl;
-                console.log('[process-image] URL получен:', imageUrl);
+                console.log('[process-image] [ШАГ 4/4 OK] URL получен:', imageUrl);
                 
                 // 5. Сохраняем URL, освобождаем временный blob URL
                 URL.revokeObjectURL(blobUrl);
                 pendingImage = { url: imageUrl };
                 renderAttachmentPreview();
-                console.log('[process-image] === Готово к отправке ===');
+                console.log('[process-image] ========== Готово к отправке ==========');
                 
             } catch (err) {
-                console.error('[process-image] ОШИБКА:', err);
+                console.error('[process-image] ========== ОШИБКА ==========');
+                console.error('[process-image] Текст ошибки:', err.message || String(err));
+                console.error('[process-image] Стек:', err.stack);
                 pendingImage = null;
                 renderAttachmentPreview();
                 alert('Ошибка обработки изображения: ' + (err.message || 'неизвестная ошибка'));
@@ -8395,32 +8400,35 @@ const CAPSULE_POSITIONS = [
                 const img = new Image();
                 const url = URL.createObjectURL(file);
                 img.onload = () => {
-                    URL.revokeObjectURL(url);
-                    let w = img.naturalWidth;
-                    let h = img.naturalHeight;
-                    if (w <= maxSize && h <= maxSize) {
-                        canvasForCompression.width = w;
-                        canvasForCompression.height = h;
-                    } else {
-                        if (w > h) { h = Math.round(h * maxSize / w); w = maxSize; }
-                        else { w = Math.round(w * maxSize / h); h = maxSize; }
-                        canvasForCompression.width = w;
-                        canvasForCompression.height = h;
-                    }
-                    const ctx = canvasForCompression.getContext('2d');
-                    ctx.drawImage(img, 0, 0, w, h);
-                    
-                    // iOS-safe: toDataURL + base64 → Blob (toBlob часто зависает на iOS)
-                    const dataUrl = canvasForCompression.toDataURL('image/jpeg', quality);
                     try {
+                        URL.revokeObjectURL(url);
+                        let w = img.naturalWidth;
+                        let h = img.naturalHeight;
+                        if (w <= maxSize && h <= maxSize) {
+                            canvasForCompression.width = w;
+                            canvasForCompression.height = h;
+                        } else {
+                            if (w > h) { h = Math.round(h * maxSize / w); w = maxSize; }
+                            else { w = Math.round(w * maxSize / h); h = maxSize; }
+                            canvasForCompression.width = w;
+                            canvasForCompression.height = h;
+                        }
+                        const ctx = canvasForCompression.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        
+                        // toDataURL + base64 → Blob (надёжнее чем canvas.toBlob, работает на всех устройствах)
+                        const dataUrl = canvasForCompression.toDataURL('image/jpeg', quality);
                         const blob = base64ToBlob(dataUrl, 'image/jpeg');
-                        console.log('[compress] Сжато:', blob.size, 'bytes');
+                        console.log('[compress] Готово:', blob.type, blob.size, 'bytes', w, 'x', h);
                         resolve(blob);
                     } catch (e) {
-                        reject(new Error('Не удалось создать Blob из canvas: ' + e.message));
+                        reject(new Error('Ошибка сжатия изображения: ' + e.message));
                     }
                 };
-                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Не удалось загрузить изображение')); };
+                img.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    reject(new Error('Не удалось загрузить изображение в DOM'));
+                };
             });
         }
 
