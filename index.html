@@ -8210,31 +8210,30 @@ const CAPSULE_POSITIONS = [
         }
 
         async function processImageFile(file) {
-            console.log('[process-image] ========== Обработка файла ==========');
+            console.log('[process-image] ========== Обработка файла (без сжатия) ==========');
             console.log('[process-image] Файл:', file.name, '| Тип:', file.type, '| Размер:', file.size, 'bytes');
             
             try {
-                // 1. Сжимаем изображение
-                console.log('[process-image] [ШАГ 1/4] Сжатие через canvas...');
-                const blob = await compressImageToBlob(file, 1024, 0.7);
-                console.log('[process-image] [ШАГ 1/4 OK] Сжато до:', blob.size, 'bytes', '(' + Math.round(blob.size / 1024) + ' KB)');
+                // Временно отключено сжатие — используем оригинальный файл напрямую
+                const blob = file;
+                console.log('[process-image] [ШАГ 1/3] Сжатие пропущено (оригинальный файл):', blob.size, 'bytes');
                 
                 // 2. Показываем превью
-                console.log('[process-image] [ШАГ 2/4] Создание превью...');
+                console.log('[process-image] [ШАГ 2/3] Создание превью...');
                 const blobUrl = URL.createObjectURL(blob);
                 pendingImage = { url: null, blobUrl: blobUrl, blob: blob };
                 renderAttachmentPreview();
-                console.log('[process-image] [ШАГ 2/4 OK] Превью отображено, blobUrl:', blobUrl.substring(0, 50) + '...');
+                console.log('[process-image] [ШАГ 2/3 OK] Превью отображено, blobUrl:', blobUrl.substring(0, 50) + '...');
                 
                 // 3. Загружаем в Supabase Storage
                 const fileName = currentUser.id + '/' + generateUUID() + '.jpg';
-                console.log('[process-image] [ШАГ 3/4] Загрузка в Supabase Storage:', fileName);
+                console.log('[process-image] [ШАГ 3/3] Загрузка оригинального файла в Supabase Storage:', fileName);
                 const { error: uploadError } = await db.storage
                     .from(IMAGE_BUCKET)
                     .upload(fileName, blob, { upsert: false, cacheControl: '31536000' });
                 
                 if (uploadError) {
-                    console.error('[process-image] [ШАГ 3/4 FAIL] Ошибка загрузки в Storage:', uploadError);
+                    console.error('[process-image] [ШАГ 3/3 FAIL] Ошибка загрузки в Storage:', uploadError);
                     console.error('[process-image] Код ошибки:', uploadError.code, '| Details:', uploadError.details);
                     URL.revokeObjectURL(blobUrl);
                     pendingImage = null;
@@ -8242,7 +8241,7 @@ const CAPSULE_POSITIONS = [
                     alert('Не удалось загрузить изображение в хранилище: ' + (uploadError.message || 'неизвестная ошибка'));
                     return;
                 }
-                console.log('[process-image] [ШАГ 3/4 OK] Изображение загружено в Storage');
+                console.log('[process-image] [ШАГ 3/3 OK] Изображение загружено в Storage');
                 
                 // 4. Получаем публичный URL
                 console.log('[process-image] [ШАГ 4/4] Получение публичного URL...');
