@@ -1,20 +1,11 @@
--- Разрешаем отправлять сообщения авторизованным пользователям
-CREATE POLICY "Enable insert for authenticated users only"
-ON public.messages
-FOR INSERT
+-- Разрешаем загружать файлы в бакет chat-images
+CREATE POLICY "Allow authenticated uploads"
+ON storage.objects FOR INSERT
 TO authenticated
-WITH CHECK (true);
+WITH CHECK (bucket_id = 'chat-images');
 
--- Разрешаем читать сообщения (для локального теста)
-CREATE POLICY "Enable read access for all users"
-ON public.messages
-FOR SELECT
-USING (true);
-
--- Разрешаем обновлять (например, ставить read_at)
-CREATE POLICY "Enable update for authenticated users only"
-ON public.messages
-FOR UPDATE
-TO authenticated
-USING (true)
-WITH CHECK (true);
+-- Разрешаем читать файлы из бакета
+CREATE POLICY "Allow public read access"
+ON storage.objects FOR SELECT
+TO public
+USING (bucket_id = 'chat-images');
