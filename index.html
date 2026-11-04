@@ -8441,43 +8441,37 @@ const CAPSULE_POSITIONS = [
 
         function compressImageToBlob(file, maxSize, quality) {
             return new Promise((resolve, reject) => {
-                const img = new Image();
-                const url = URL.createObjectURL(file);
-                img.onload = () => {
-                    try {
-                        URL.revokeObjectURL(url);
-                        let w = img.naturalWidth;
-                        let h = img.naturalHeight;
-                        if (w <= maxSize && h <= maxSize) {
-                            canvasForCompression.width = w;
-                            canvasForCompression.height = h;
-                        } else {
-                            if (w > h) { h = Math.round(h * maxSize / w); w = maxSize; }
-                            else { w = Math.round(w * maxSize / h); h = maxSize; }
-                            canvasForCompression.width = w;
-                            canvasForCompression.height = h;
-                        }
-                        const ctx = canvasForCompression.getContext('2d');
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let w = img.width, h = img.height;
+                        if (w > h && w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; }
+                        else if (h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; }
+                        
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w; 
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
                         ctx.drawImage(img, 0, 0, w, h);
                         
-                        // toDataURL → base64 → Blob через fetch (работает стабильно на всех устройствах)
-                        const dataUrl = canvasForCompression.toDataURL('image/jpeg', quality);
+                        // Получаем DataURL
+                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        
+                        // Конвертируем DataURL в Blob
                         fetch(dataUrl)
                             .then(res => res.blob())
                             .then(blob => {
-                                console.log('[compress] Готово:', blob.type, blob.size, 'bytes', w, 'x', h);
-                                console.log('Сжатие завершено, размер:', blob.size);
+                                console.log('[сжатие] Успешно, размер:', blob.size);
                                 resolve(blob);
                             })
-                            .catch(err => reject(new Error('Не удалось создать Blob через fetch: ' + err.message)));
-                    } catch (e) {
-                        reject(new Error('Ошибка сжатия изображения: ' + e.message));
-                    }
+                            .catch(err => reject(err));
+                    };
+                    img.onerror = (err) => reject(err);
+                    img.src = e.target.result;
                 };
-                img.onerror = () => {
-                    URL.revokeObjectURL(url);
-                    reject(new Error('Не удалось загрузить изображение в DOM'));
-                };
+                reader.onerror = (err) => reject(err);
+                reader.readAsDataURL(file);
             });
         }
 
