@@ -2226,3 +2226,71 @@
 .message-footer {
     margin-top: 0;
 }
+
+/* ========== Спиннер загрузки ========== */
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* ========== Спойлер (размытое превью) ========== */
+.spoiler-image-wrapper {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.spoiler-image-wrapper img.message-image {
+    filter: blur(14px);
+    transform: scale(1.05);
+    transition: filter 0.35s ease, transform 0.35s ease;
+    display: block;
+}
+.spoiler-image-wrapper.revealed img.message-image {
+    filter: none;
+    transform: none;
+}
+.spoiler-download-btn {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #fff;
+    font-size: 22px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.35s ease, background 0.2s ease;
+    z-index: 5;
+    -webkit-tap-highlight-color: transparent;
+}
+.spoiler-download-btn:hover {
+    background: rgba(74, 140, 255, 0.5);
+}
+.spoiler-image-wrapper.revealed .spoiler-download-btn {
+    opacity: 0;
+    pointer-events: none;
+}
+.spoiler-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 4;
+}
+.spoiler-image-wrapper.revealed .spoiler-overlay {
+    display: none;
+}
+
