@@ -1613,8 +1613,8 @@
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
             background-color: rgba(0, 0, 0, 0.55);
-            backdrop-filter: blur(15px);
-            -webkit-backdrop-filter: blur(15px);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
             z-index: 99999;
             align-items: center;
             justify-content: center;
@@ -1635,19 +1635,29 @@
             border-radius: 16px;
             box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
             object-fit: contain;
+            touch-action: none;
+            cursor: grab;
+            transition: transform 0.2s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        .media-viewer-content img.zoomed {
+            cursor: move;
         }
         .media-viewer-close {
-            position: absolute;
-            top: calc(20px + var(--safe-top));
-            right: calc(20px + var(--safe-right));
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
             background: rgba(255, 255, 255, 0.2);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             border: 1px solid rgba(255, 255, 255, 0.15);
             color: #fff;
-            font-size: 40px;
-            width: 60px;
-            height: 60px;
+            font-size: 28px;
+            width: 56px;
+            height: 56px;
             border-radius: 50%;
             cursor: pointer;
             display: flex;
@@ -1658,7 +1668,7 @@
         }
         .media-viewer-close:active {
             background: rgba(255, 255, 255, 0.35);
-            transform: scale(0.92);
+            transform: translateX(-50%) scale(0.92);
         }
 
         .call-controls {
