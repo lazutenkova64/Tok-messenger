@@ -4499,15 +4499,9 @@
                     } else if (msg.image) {
                         const messageId = msg.id;
                         const safeImage = msg.image.replace(/'/g, "\\'");
-                        // Проверяем, было ли изображение уже открыто
-                        let isOpened = false;
-                        try {
-                            const opened = JSON.parse(localStorage.getItem('opened_images') || '[]');
-                            isOpened = opened.includes(messageId);
-                        } catch (e) {}
-                        
-                        if (isOpened) {
-                            // Уже открыто — показываем сразу чётким, без blur и без кнопки
+                        // Свои (исходящие) картинки — всегда чёткие, без blur и кнопки
+                        const isMine = msg.sender === currentUser.id || msg.type === 'out';
+                        if (isMine) {
                             content = `
                                 <div class="message-bubble" style="padding: 4px;">
                                     ${forwardHtml}
@@ -4521,23 +4515,46 @@
                                 </div>
                             `;
                         } else {
-                            // Ещё не открыто — показываем размытым с кнопкой
-                            content = `
-                                <div class="message-bubble" style="padding: 4px;">
-                                    ${forwardHtml}
-                                    ${replyHtml}
-                                    <div class="spoiler-image-wrapper" id="spoiler-${messageId}" onclick="revealSpoiler('${messageId}', '${safeImage}')">
+                            // Входящие — проверяем localStorage
+                            let isOpened = false;
+                            try {
+                                const opened = JSON.parse(localStorage.getItem('opened_images') || '[]');
+                                isOpened = opened.includes(messageId);
+                            } catch (e) {}
+                            
+                            if (isOpened) {
+                                // Уже скачивали — показываем чёткой
+                                content = `
+                                    <div class="message-bubble" style="padding: 4px;">
+                                        ${forwardHtml}
+                                        ${replyHtml}
                                         <img src="${msg.image}" class="message-image" loading="lazy"
+                                             onclick="openMedia('${safeImage}')"
                                              oncontextmenu="event.preventDefault(); return false;" 
                                              ondragstart="return false;" 
                                              onselectstart="return false;" 
-                                             alt="Изображение">
-                                        <div class="spoiler-overlay">
-                                            <button class="spoiler-download-btn" onclick="event.stopPropagation(); revealSpoiler('${messageId}', '${safeImage}')" title="Показать">⬇️</button>
+                                             alt="Изображение" style="cursor:pointer;">
+                                    </div>
+                                `;
+                            } else {
+                                // Ещё не скачивали — показываем размытой с кнопкой
+                                content = `
+                                    <div class="message-bubble" style="padding: 4px;">
+                                        ${forwardHtml}
+                                        ${replyHtml}
+                                        <div class="spoiler-image-wrapper" id="spoiler-${messageId}" onclick="revealSpoiler('${messageId}', '${safeImage}')">
+                                            <img src="${msg.image}" class="message-image" loading="lazy"
+                                                 oncontextmenu="event.preventDefault(); return false;" 
+                                                 ondragstart="return false;" 
+                                                 onselectstart="return false;" 
+                                                 alt="Изображение">
+                                            <div class="spoiler-overlay">
+                                                <button class="spoiler-download-btn" onclick="event.stopPropagation(); revealSpoiler('${messageId}', '${safeImage}')" title="Показать">⬇️</button>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            `;
+                                `;
+                            }
                         }
                     } else if (msg.audio) {
                         const messageId = msg.id;
