@@ -220,6 +220,7 @@
                 <button class="attach-btn" onclick="document.getElementById('imageInput').click()">📎</button>
                 <input type="file" id="imageInput" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
                 <div class="input-wrapper">
+                    <div id="attachmentPreview" style="display: none; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 12px; margin-bottom: 8px; width: max-content; max-width: 100%;"></div>
                     <div class="emoji-picker" id="emojiPicker" style="display: none;"></div>
                     <textarea 
                         class="message-input" 
@@ -8633,36 +8634,40 @@ const CAPSULE_POSITIONS = [
 
         function renderAttachmentPreview() {
             const box = document.getElementById('floatingAttachmentPreview');
+            const inputBox = document.getElementById('attachmentPreview');
             if (!box) return;
+
+            // --- Preview внутри input-wrapper (только image/audio) ---
+            if (inputBox) {
+                let inputHtml = '';
+                if (pendingImage) {
+                    const imgSrc = pendingImage.url || pendingImage.blobUrl || '';
+                    inputHtml += `
+                        <div style="position:relative; display:inline-block;">
+                            <img src="${imgSrc}" style="height:60px; border-radius:10px; object-fit:cover; display:block;">
+                            <button type="button" onclick="clearPendingImage()" style="position:absolute; top:2px; right:2px; width:20px; height:20px; border-radius:50%; background:rgba(0,0,0,0.6); color:#fff; border:none; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; line-height:1;">×</button>
+                        </div>`;
+                }
+                if (pendingAudio) {
+                    const dur = pendingAudio.duration || 0;
+                    inputHtml += `
+                        <div style="position:relative; display:inline-flex; align-items:center; gap:8px; padding:6px 12px; background:rgba(255,255,255,0.08); border-radius:16px;">
+                            <span style="font-size:18px;">🎤</span>
+                            <span style="font-size:13px; color:var(--text-secondary);">${formatTime(dur)}</span>
+                            <button type="button" onclick="clearPendingAudio()" style="background:none; border:none; color:var(--text-secondary); font-size:16px; cursor:pointer; padding:0 2px; line-height:1;">×</button>
+                        </div>`;
+                }
+                if (inputHtml) {
+                    inputBox.innerHTML = inputHtml;
+                    inputBox.style.display = 'block';
+                } else {
+                    inputBox.innerHTML = '';
+                    inputBox.style.display = 'none';
+                }
+            }
+
+            // --- Floating preview (только forward) ---
             let html = '';
-            if (pendingImage) {
-                const imgSrc = pendingImage.url || pendingImage.blobUrl || '';
-                const isProcessing = !pendingImage.url && pendingImage.blobUrl;
-                html += `
-                    <div style="position:relative; display:inline-block;">
-                        <img src="${imgSrc}" style="max-height:80px; max-width:120px; border-radius:10px; object-fit:cover; display:block;">
-                        ${isProcessing ? `
-                        <div class="attach-processing">
-                            <div class="spinner"></div>
-                            <span style="color:#fff; font-size:10px; font-weight:600;">Обработка...</span>
-                        </div>` : ''}
-                        <button type="button" class="attach-close-btn" onclick="clearPendingImage()">×</button>
-                    </div>`;
-            }
-            if (pendingAudio) {
-                const dur = pendingAudio.duration || 0;
-                html += `
-                    <div class="pending-audio-preview" style="position:relative; display:inline-flex; align-items:center; gap:10px; padding:8px 14px; background:var(--bg-input); border-radius:20px; min-width:200px;">
-                        <button type="button" onclick="togglePendingAudioPreview()" class="pending-audio-play" style="width:36px; height:36px; border-radius:50%; background:linear-gradient(145deg, var(--accent-blue), #0051a8); border:none; color:#fff; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0;">▶️</button>
-                        <div style="flex:1; display:flex; flex-direction:column; gap:4px; min-width:80px;">
-                            <div style="width:100%; height:4px; background:rgba(255,255,255,0.15); border-radius:2px; overflow:hidden; position:relative;">
-                                <div id="pendingAudioProgressFill" style="height:100%; background:linear-gradient(90deg, var(--wave-color), #5ca5ff); border-radius:2px; width:0%; transition:width 0.1s linear;"></div>
-                            </div>
-                            <span id="pendingAudioTime" style="font-size:11px; color:var(--text-secondary); font-family:'SF Mono', Monaco, monospace;">0:00 / ${formatTime(dur)}</span>
-                        </div>
-                        <button type="button" onclick="clearPendingAudio()" style="width:24px; height:24px; border-radius:50%; background:rgba(255,255,255,0.1); color:#fff; border:none; cursor:pointer; font-size:14px; line-height:1; display:flex; align-items:center; justify-content:center; flex-shrink:0;">✕</button>
-                    </div>`;
-            }
             if (pendingForward) {
                 const fw = pendingForward;
                 let previewContent = '';
@@ -8673,9 +8678,9 @@ const CAPSULE_POSITIONS = [
                 } else if (fw.text) {
                     previewContent = `<div style="padding:8px 12px; background:var(--bg-input); border-radius:14px; max-width:200px; font-size:13px; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(fw.text)}</div>`;
                 }
-                
+
                 const authorLabel = fw.forwarded_from ? `↗️ Переслано от ${escapeHtml(fw.forwarded_from)}` : '↗️ Пересланное';
-                
+
                 html += `
                     <div style="position:relative; display:inline-flex; flex-direction:column; gap:4px; padding:8px; background:rgba(0,122,255,0.1); border-left:3px solid var(--accent-blue); border-radius:8px;">
                         <div style="font-size:11px; color:var(--accent-blue); font-weight:600;">${authorLabel}</div>
