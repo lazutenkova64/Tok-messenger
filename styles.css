@@ -689,10 +689,11 @@
 
         #attachmentPreview {
             width: auto !important;
-            max-width: 100% !important;
+            max-width: max-content !important;
             background: transparent !important;
             flex-shrink: 0;
             overflow: hidden;
+            align-self: flex-start;
         }
 
         .chat-header {
