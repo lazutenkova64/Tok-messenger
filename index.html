@@ -8158,6 +8158,10 @@ const CAPSULE_POSITIONS = [
                 img.style.transformOrigin = 'center center';
                 content.appendChild(img);
                 
+                // === ЗАПРЕТ ЗАКРЫТИЯ ПРИ КЛИКЕ НА КАРТИНКУ И КОНТЕНТ ===
+                img.onclick = function(e) { e.stopPropagation(); };
+                content.onclick = function(e) { e.stopPropagation(); };
+                
                 // === СЛАЙДЕР ЗУМА ===
                 const slider = document.getElementById('zoomSlider');
                 const zoomLabel = document.getElementById('zoomValue');
@@ -8166,7 +8170,6 @@ const CAPSULE_POSITIONS = [
                 
                 // === ПАН (ПЕРЕТАСКИВАНИЕ) ===
                 let isPanning = false;
-                let wasDragging = false;
                 let startX = 0, startY = 0;
                 let translateX = 0, translateY = 0;
                 let startTranslateX = 0, startTranslateY = 0;
@@ -8181,21 +8184,23 @@ const CAPSULE_POSITIONS = [
                 });
                 
                 function updateTransform() {
-                    // При зуме <= 1 — картинка по центру, перетаскивание запрещено
                     if (currentScale <= 1) {
                         translateX = 0;
                         translateY = 0;
                     } else {
-                        // Максимальное смещение: картинка не должна уезжать так,
-                        // чтобы её край оторвался от края экрана больше, чем позволяет зум.
-                        // Формула: maxOffset = (scale - 1) / 2 * viewSize
-                        const maxOffsetX = (viewW * (currentScale - 1)) / 2;
-                        const maxOffsetY = (viewH * (currentScale - 1)) / 2;
+                        // Границы: картинка не должна уезжать так,
+                        // чтобы вокруг неё появился пустой край экрана.
+                        const W = img.clientWidth;
+                        const H = img.clientHeight;
+                        const minTX = (viewW - W) / 2;
+                        const maxTX = (W - viewW) / 2;
+                        const minTY = (viewH - H) / 2;
+                        const maxTY = (H - viewH) / 2;
                         
-                        if (translateX < -maxOffsetX) translateX = -maxOffsetX;
-                        if (translateX > maxOffsetX) translateX = maxOffsetX;
-                        if (translateY < -maxOffsetY) translateY = -maxOffsetY;
-                        if (translateY > maxOffsetY) translateY = maxOffsetY;
+                        if (translateX < minTX) translateX = minTX;
+                        if (translateX > maxTX) translateX = maxTX;
+                        if (translateY < minTY) translateY = minTY;
+                        if (translateY > maxTY) translateY = maxTY;
                     }
                     
                     img.style.transform = 'scale(' + currentScale + ') translate(' + translateX + 'px, ' + translateY + 'px)';
@@ -8205,7 +8210,6 @@ const CAPSULE_POSITIONS = [
                     if (currentScale <= 1) return;
                     if (e.button !== 0) return;
                     isPanning = true;
-                    wasDragging = false;
                     startX = e.clientX;
                     startY = e.clientY;
                     startTranslateX = translateX;
@@ -8217,13 +8221,9 @@ const CAPSULE_POSITIONS = [
                 document.addEventListener('mousemove', function(e) {
                     if (!isPanning) return;
                     
-                    const dx = e.clientX - startX;
-                    const dy = e.clientY - startY;
-                    
-                    // Если было движение — это перетаскивание, а не клик
-                    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
-                        wasDragging = true;
-                    }
+                    // Делим дельту на scale для скорости 1:1 независимо от зума
+                    const dx = (e.clientX - startX) / currentScale;
+                    const dy = (e.clientY - startY) / currentScale;
                     
                     translateX = startTranslateX + dx;
                     translateY = startTranslateY + dy;
@@ -8248,13 +8248,6 @@ const CAPSULE_POSITIONS = [
                     }
                     updateTransform();
                     img.style.cursor = scale > 1 ? 'grab' : 'default';
-                };
-                
-                // Запрет закрытия при перетаскивании
-                viewer.onmousedown = function(e) {
-                    if (wasDragging) {
-                        e.stopPropagation();
-                    }
                 };
             }
             
