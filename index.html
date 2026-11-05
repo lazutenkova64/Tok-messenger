@@ -26,6 +26,7 @@
     <div class="media-viewer" id="mediaViewer" onclick="closeMediaViewer()" oncontextmenu="event.preventDefault(); return false;">
         <div class="media-viewer-content" id="mediaViewerContent"></div>
         <div class="zoom-controls">
+            <button class="close-zoom-btn" onclick="closeMediaViewer()">×</button>
             <input type="range" id="zoomSlider" min="50" max="200" value="100" step="10" onclick="event.stopPropagation()">
             <span id="zoomValue">100%</span>
         </div>
