@@ -220,7 +220,7 @@
                 <button class="attach-btn" onclick="document.getElementById('imageInput').click()">📎</button>
                 <input type="file" id="imageInput" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
                 <div class="input-wrapper">
-                    <div id="attachmentPreview" style="display: none; align-items: center; gap: 6px; flex-shrink: 0;"></div>
+                    <div id="attachmentPreview" style="display: none; width: 100%;"></div>
                     <div class="emoji-picker" id="emojiPicker" style="display: none;"></div>
                     <textarea 
                         class="message-input" 
@@ -8637,22 +8637,34 @@ const CAPSULE_POSITIONS = [
             const inputBox = document.getElementById('attachmentPreview');
             if (!box) return;
 
-            // --- Inline preview внутри input-wrapper (image/audio) ---
+            // --- Preview внутри input-wrapper (image/audio) ---
             if (inputBox) {
                 let inputHtml = '';
                 if (pendingImage) {
                     const imgSrc = pendingImage.url || pendingImage.blobUrl || '';
-                    inputHtml += `<img src="${imgSrc}" alt="">`;
-                    inputHtml += `<button type="button" class="preview-remove" onclick="clearPendingImage()">×</button>`;
+                    inputHtml += `
+                        <div class="preview-img-wrap" data-imgsrc="${imgSrc.replace(/"/g, '&quot;')}">
+                            <img class="preview-img" src="${imgSrc}" alt="" onclick="openMedia(this.closest('.preview-img-wrap').dataset.imgsrc)">
+                            <button type="button" class="preview-remove" onclick="clearPendingImage()">×</button>
+                        </div>`;
                 }
                 if (pendingAudio) {
                     const dur = pendingAudio.duration || 0;
-                    inputHtml += `<span class="audio-chip">🎤 ${formatTime(dur)}</span>`;
-                    inputHtml += `<button type="button" class="preview-remove" onclick="clearPendingAudio()">×</button>`;
+                    inputHtml += `
+                        <div class="audio-player">
+                            <button type="button" class="audio-play-btn" onclick="togglePendingAudioPreview()">▶️</button>
+                            <div class="audio-progress-wrap">
+                                <div class="audio-progress-track">
+                                    <div id="pendingAudioProgressFill" class="audio-progress-fill" style="width:0%;"></div>
+                                </div>
+                                <span id="pendingAudioTime" class="audio-time">0:00 / ${formatTime(dur)}</span>
+                            </div>
+                            <button type="button" class="preview-remove" onclick="clearPendingAudio()">×</button>
+                        </div>`;
                 }
                 if (inputHtml) {
                     inputBox.innerHTML = inputHtml;
-                    inputBox.style.display = 'flex';
+                    inputBox.style.display = 'block';
                 } else {
                     inputBox.innerHTML = '';
                     inputBox.style.display = 'none';
