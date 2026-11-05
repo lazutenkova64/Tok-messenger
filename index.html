@@ -8159,9 +8159,8 @@ const CAPSULE_POSITIONS = [
                 img.style.transformOrigin = 'center center';
                 content.appendChild(img);
                 
-                // === ЗАПРЕТ ЗАКРЫТИЯ ПРИ КЛИКЕ НА КАРТИНКУ И КОНТЕНТ ===
+                // === ЗАПРЕТ ЗАКРЫТИЯ ПРИ КЛИКЕ НА КАРТИНКУ ===
                 img.onclick = function(e) { e.stopPropagation(); };
-                content.onclick = function(e) { e.stopPropagation(); };
                 
                 // === СЛАЙДЕР ЗУМА ===
                 const slider = document.getElementById('zoomSlider');
