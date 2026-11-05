@@ -8168,6 +8168,22 @@ const CAPSULE_POSITIONS = [
                 slider.value = 100;
                 zoomLabel.textContent = '100%';
                 
+                // === ХРАНИМ ИСХОДНЫЕ РАЗМЕРЫ (до любого scale) ===
+                let origW = img.naturalWidth;
+                let origH = img.naturalHeight;
+                
+                // Ждём загрузки изображения для точных размеров
+                if (img.complete && img.naturalWidth > 0) {
+                    origW = img.naturalWidth;
+                    origH = img.naturalHeight;
+                } else {
+                    img.onload = function() {
+                        origW = img.naturalWidth;
+                        origH = img.naturalHeight;
+                        updateTransform();
+                    };
+                }
+                
                 // === ПАН (ПЕРЕТАСКИВАНИЕ) ===
                 let isPanning = false;
                 let startX = 0, startY = 0;
@@ -8183,26 +8199,38 @@ const CAPSULE_POSITIONS = [
                     updateTransform();
                 });
                 
-                function updateTransform() {
+                function clampBounds() {
                     if (currentScale <= 1) {
                         translateX = 0;
                         translateY = 0;
-                    } else {
-                        // Границы: картинка не должна уезжать так,
-                        // чтобы вокруг неё появился пустой край экрана.
-                        const W = img.clientWidth;
-                        const H = img.clientHeight;
-                        const minTX = (viewW - W) / 2;
-                        const maxTX = (W - viewW) / 2;
-                        const minTY = (viewH - H) / 2;
-                        const maxTY = (H - viewH) / 2;
-                        
-                        if (translateX < minTX) translateX = minTX;
-                        if (translateX > maxTX) translateX = maxTX;
-                        if (translateY < minTY) translateY = minTY;
-                        if (translateY > maxTY) translateY = maxTY;
+                        return;
                     }
                     
+                    // CSS-размер картинки (до transform scale)
+                    const cssW = Math.min(origW, viewW);
+                    const cssH = Math.min(origH, viewH);
+                    
+                    // Максимальное смещение: край не должен оторваться от экрана
+                    // Формула: maxOffset = (scaledSize - viewSize) / 2
+                    // scaledSize = cssSize * scale
+                    const maxOffsetX = (cssW * currentScale - viewW) / 2;
+                    const maxOffsetY = (cssH * currentScale - viewH) / 2;
+                    
+                    // Если картинка меньше экрана — центрируем (translate = 0)
+                    if (maxOffsetX < 0) translateX = 0;
+                    else {
+                        if (translateX < -maxOffsetX) translateX = -maxOffsetX;
+                        if (translateX > maxOffsetX) translateX = maxOffsetX;
+                    }
+                    if (maxOffsetY < 0) translateY = 0;
+                    else {
+                        if (translateY < -maxOffsetY) translateY = -maxOffsetY;
+                        if (translateY > maxOffsetY) translateY = maxOffsetY;
+                    }
+                }
+                
+                function updateTransform() {
+                    clampBounds();
                     img.style.transform = 'scale(' + currentScale + ') translate(' + translateX + 'px, ' + translateY + 'px)';
                 }
                 
@@ -8242,10 +8270,11 @@ const CAPSULE_POSITIONS = [
                     zoomLabel.textContent = val + '%';
                     const scale = val / 100;
                     currentScale = scale;
-                    if (scale <= 1) {
-                        translateX = 0;
-                        translateY = 0;
-                    }
+                    
+                    // === СБРОС КООРДИНАТ ПРИ ЛЮБОМ ИЗМЕНЕНИИ ЗУМА ===
+                    translateX = 0;
+                    translateY = 0;
+                    
                     updateTransform();
                     img.style.cursor = scale > 1 ? 'grab' : 'default';
                 };
