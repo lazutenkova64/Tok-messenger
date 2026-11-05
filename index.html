@@ -220,7 +220,7 @@
                 <button class="attach-btn" onclick="document.getElementById('imageInput').click()">📎</button>
                 <input type="file" id="imageInput" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
                 <div class="input-wrapper">
-                    <div id="attachmentPreview" style="display: none; position: absolute; bottom: 100%; left: 10px; margin-bottom: 6px; background: rgba(20,20,30,0.92); padding: 5px; border-radius: 10px; z-index: 100; width: max-content; max-width: 200px; box-shadow: 0 4px 16px rgba(0,0,0,0.5);"></div>
+                    <div id="attachmentPreview" style="display: none; align-items: center; gap: 6px; flex-shrink: 0;"></div>
                     <div class="emoji-picker" id="emojiPicker" style="display: none;"></div>
                     <textarea 
                         class="message-input" 
@@ -8637,29 +8637,22 @@ const CAPSULE_POSITIONS = [
             const inputBox = document.getElementById('attachmentPreview');
             if (!box) return;
 
-            // --- Preview внутри input-wrapper (только image/audio) ---
+            // --- Inline preview внутри input-wrapper (image/audio) ---
             if (inputBox) {
                 let inputHtml = '';
                 if (pendingImage) {
                     const imgSrc = pendingImage.url || pendingImage.blobUrl || '';
-                    inputHtml += `
-                        <div style="position:relative; display:inline-block;">
-                            <img src="${imgSrc}" style="height:60px; border-radius:10px; object-fit:cover; display:block;">
-                            <button type="button" onclick="clearPendingImage()" style="position:absolute; top:2px; right:2px; width:20px; height:20px; border-radius:50%; background:rgba(0,0,0,0.6); color:#fff; border:none; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; line-height:1;">×</button>
-                        </div>`;
+                    inputHtml += `<img src="${imgSrc}" alt="">`;
+                    inputHtml += `<button type="button" class="preview-remove" onclick="clearPendingImage()">×</button>`;
                 }
                 if (pendingAudio) {
                     const dur = pendingAudio.duration || 0;
-                    inputHtml += `
-                        <div style="position:relative; display:inline-flex; align-items:center; gap:8px; padding:6px 12px; background:rgba(255,255,255,0.08); border-radius:16px;">
-                            <span style="font-size:18px;">🎤</span>
-                            <span style="font-size:13px; color:var(--text-secondary);">${formatTime(dur)}</span>
-                            <button type="button" onclick="clearPendingAudio()" style="background:none; border:none; color:var(--text-secondary); font-size:16px; cursor:pointer; padding:0 2px; line-height:1;">×</button>
-                        </div>`;
+                    inputHtml += `<span class="audio-chip">🎤 ${formatTime(dur)}</span>`;
+                    inputHtml += `<button type="button" class="preview-remove" onclick="clearPendingAudio()">×</button>`;
                 }
                 if (inputHtml) {
                     inputBox.innerHTML = inputHtml;
-                    inputBox.style.display = 'block';
+                    inputBox.style.display = 'flex';
                 } else {
                     inputBox.innerHTML = '';
                     inputBox.style.display = 'none';
