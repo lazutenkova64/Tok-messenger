@@ -220,7 +220,7 @@
                 <button class="attach-btn" onclick="document.getElementById('imageInput').click()">📎</button>
                 <input type="file" id="imageInput" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
                 <div class="input-wrapper">
-                    <div id="attachmentPreview" style="display: none; width: 100%;"></div>
+                    <div id="attachmentPreview" style="display: none; position: absolute; bottom: 100%; left: 0; background: transparent; width: max-content; z-index: 10;"></div>
                     <div class="emoji-picker" id="emojiPicker" style="display: none;"></div>
                     <textarea 
                         class="message-input" 
@@ -8664,7 +8664,9 @@ const CAPSULE_POSITIONS = [
                 }
                 if (inputHtml) {
                     inputBox.innerHTML = inputHtml;
-                    inputBox.style.display = 'block';
+                    inputBox.style.display = 'flex';
+                    inputBox.style.alignItems = 'flex-end';
+                    inputBox.style.gap = '6px';
                 } else {
                     inputBox.innerHTML = '';
                     inputBox.style.display = 'none';
