@@ -133,6 +133,7 @@
             z-index: 1;
             min-width: 0;
             min-height: 0;
+            overflow-x: hidden;
         }
 
         .chat-header, .sidebar-header, .tabs, .search-bar, .message-input-container {
@@ -819,6 +820,7 @@
         .messages-container {
             flex: 1;
             overflow-y: auto;
+            overflow-x: hidden;
             padding: 16px 12px;
             display: flex;
             flex-direction: column;
