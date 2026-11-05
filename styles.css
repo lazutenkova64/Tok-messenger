@@ -674,12 +674,15 @@
             flex: 1;
             display: flex;
             flex-direction: column;
-            width: 100%;
+            width: 100% !important;
             min-width: 0;
             height: 100%;
             position: relative;
             min-height: 0;
             transition: box-shadow 0.2s ease, background-color 0.2s ease;
+            overflow-x: hidden !important;
+            box-sizing: border-box !important;
+            background: transparent !important;
         }
 
         .chat-area.drag-over {
@@ -688,12 +691,14 @@
         }
 
         #attachmentPreview {
-            flex: 0 0 auto !important;
-            width: fit-content !important;
+            display: inline-block !important;
+            flex: none !important;
+            width: auto !important;
             max-width: 100% !important;
             background: transparent !important;
             overflow: hidden;
             align-self: flex-start !important;
+            min-width: 0 !important;
         }
 
         .chat-header {
@@ -839,6 +844,8 @@
             will-change: transform;
             min-height: 0;
             overscroll-behavior: contain;
+            width: 100%;
+            box-sizing: border-box;
         }
 
         .message {
@@ -1182,10 +1189,12 @@
             flex-shrink: 0;
             z-index: 10;
             position: relative;
-            width: 100%;
+            width: 100% !important;
+            box-sizing: border-box !important;
             visibility: visible !important;
             opacity: 1 !important;
             background-color: var(--bg-header);
+            overflow-x: hidden !important;
         }
 
         .emoji-toggle-btn, .mic-btn, .attach-btn {
