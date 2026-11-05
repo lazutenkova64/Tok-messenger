@@ -847,6 +847,16 @@
             box-sizing: border-box;
         }
 
+        /* Скрываем скроллбар у контейнера сообщений */
+        .messages-container::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+        .messages-container {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
         .message {
             max-width: 85%;
             display: flex;
