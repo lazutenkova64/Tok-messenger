@@ -8166,12 +8166,38 @@ const CAPSULE_POSITIONS = [
                 
                 // === ПАН (ПЕРЕТАСКИВАНИЕ) ===
                 let isPanning = false;
+                let wasDragging = false;
                 let startX = 0, startY = 0;
                 let translateX = 0, translateY = 0;
                 let startTranslateX = 0, startTranslateY = 0;
                 let currentScale = 1;
+                let viewW = window.innerWidth;
+                let viewH = window.innerHeight;
+                
+                window.addEventListener('resize', function() {
+                    viewW = window.innerWidth;
+                    viewH = window.innerHeight;
+                    updateTransform();
+                });
                 
                 function updateTransform() {
+                    // При зуме <= 1 — картинка по центру, перетаскивание запрещено
+                    if (currentScale <= 1) {
+                        translateX = 0;
+                        translateY = 0;
+                    } else {
+                        // Максимальное смещение: картинка не должна уезжать так,
+                        // чтобы её край оторвался от края экрана больше, чем позволяет зум.
+                        // Формула: maxOffset = (scale - 1) / 2 * viewSize
+                        const maxOffsetX = (viewW * (currentScale - 1)) / 2;
+                        const maxOffsetY = (viewH * (currentScale - 1)) / 2;
+                        
+                        if (translateX < -maxOffsetX) translateX = -maxOffsetX;
+                        if (translateX > maxOffsetX) translateX = maxOffsetX;
+                        if (translateY < -maxOffsetY) translateY = -maxOffsetY;
+                        if (translateY > maxOffsetY) translateY = maxOffsetY;
+                    }
+                    
                     img.style.transform = 'scale(' + currentScale + ') translate(' + translateX + 'px, ' + translateY + 'px)';
                 }
                 
@@ -8179,6 +8205,7 @@ const CAPSULE_POSITIONS = [
                     if (currentScale <= 1) return;
                     if (e.button !== 0) return;
                     isPanning = true;
+                    wasDragging = false;
                     startX = e.clientX;
                     startY = e.clientY;
                     startTranslateX = translateX;
@@ -8189,8 +8216,17 @@ const CAPSULE_POSITIONS = [
                 
                 document.addEventListener('mousemove', function(e) {
                     if (!isPanning) return;
-                    translateX = startTranslateX + (e.clientX - startX);
-                    translateY = startTranslateY + (e.clientY - startY);
+                    
+                    const dx = e.clientX - startX;
+                    const dy = e.clientY - startY;
+                    
+                    // Если было движение — это перетаскивание, а не клик
+                    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+                        wasDragging = true;
+                    }
+                    
+                    translateX = startTranslateX + dx;
+                    translateY = startTranslateY + dy;
                     updateTransform();
                 });
                 
@@ -8212,6 +8248,13 @@ const CAPSULE_POSITIONS = [
                     }
                     updateTransform();
                     img.style.cursor = scale > 1 ? 'grab' : 'default';
+                };
+                
+                // Запрет закрытия при перетаскивании
+                viewer.onmousedown = function(e) {
+                    if (wasDragging) {
+                        e.stopPropagation();
+                    }
                 };
             }
             
