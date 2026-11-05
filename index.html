@@ -5934,6 +5934,60 @@
             else startRecording();
         }
 
+        function resumeRecording() {
+            const messageInput = document.getElementById('messageInput');
+            if (messageInput.value.trim().length > 0) return;
+            if (!currentChat) return;
+            if (!isMediaRecorderSupported()) return;
+            
+            recordingStartTime = Date.now();
+            audioChunks = [];
+            
+            const mimeType = getSupportedMimeType();
+            let options = {};
+            if (mimeType) options = { mimeType: mimeType };
+            
+            try {
+                mediaRecorder = Object.keys(options).length > 0
+                    ? new MediaRecorder(mediaStream, options)
+                    : new MediaRecorder(mediaStream);
+            } catch (e) {
+                try { mediaRecorder = new MediaRecorder(mediaStream); }
+                catch (e2) {
+                    alert('Не удалось создать рекордер.');
+                    return;
+                }
+            }
+            
+            mediaRecorder.ondataavailable = event => {
+                if (event.data && event.data.size > 0) audioChunks.push(event.data);
+            };
+            
+            mediaRecorder.onstop = async () => {
+                const finalMime = (mediaRecorder.mimeType || mimeType || 'audio/webm');
+                const audioBlob = new Blob(audioChunks, { type: finalMime });
+                const duration = Math.round((Date.now() - recordingStartTime) / 1000);
+                
+                if (audioBlob.size > 0 && duration > 0.1) {
+                    const url = URL.createObjectURL(audioBlob);
+                    pendingAudio = { blob: audioBlob, duration, url };
+                    renderAttachmentPreview();
+                }
+                
+                const micBtn = document.getElementById('micBtn');
+                if (micBtn) micBtn.classList.remove('recording');
+            };
+            
+            mediaRecorder.start();
+            isRecording = true;
+            const micBtn = document.getElementById('micBtn');
+            if (micBtn) micBtn.classList.add('recording');
+            
+            recordingTimeout = setTimeout(() => {
+                if (isRecording) stopRecording();
+            }, 60000);
+        }
+
         function startRecording() {
             const messageInput = document.getElementById('messageInput');
             if (messageInput.value.trim().length > 0) return;
@@ -5949,6 +6003,12 @@
             }
             
             recordingStartTime = Date.now();
+            
+            // Если поток уже активен — используем его, без повторного запроса разрешения
+            if (mediaStream && mediaStream.active) {
+                resumeRecording();
+                return;
+            }
             
             navigator.mediaDevices.getUserMedia({ audio: true })
                 .then(stream => {
@@ -5982,10 +6042,7 @@
                         const audioBlob = new Blob(audioChunks, { type: finalMime });
                         const duration = Math.round((Date.now() - recordingStartTime) / 1000);
                         
-                        if (mediaStream) {
-                            mediaStream.getTracks().forEach(track => track.stop());
-                            mediaStream = null;
-                        }
+                        // Не останавливаем поток — сохраняем для повторных записей без запроса разрешения
                         
                         if (audioBlob.size > 0 && duration > 0.1) {
                             const url = URL.createObjectURL(audioBlob);
@@ -8651,15 +8708,17 @@ const CAPSULE_POSITIONS = [
                 if (pendingAudio) {
                     const dur = pendingAudio.duration || 0;
                     inputHtml += `
-                        <div class="audio-player">
-                            <button type="button" class="audio-play-btn" onclick="togglePendingAudioPreview()">▶️</button>
-                            <div class="audio-progress-wrap">
-                                <div class="audio-progress-track">
-                                    <div id="pendingAudioProgressFill" class="audio-progress-fill" style="width:0%;"></div>
+                        <div class="audio-player-wrap">
+                            <div class="audio-player">
+                                <button type="button" class="audio-play-btn" onclick="togglePendingAudioPreview()">▶️</button>
+                                <div class="audio-progress-wrap">
+                                    <div class="audio-progress-track">
+                                        <div id="pendingAudioProgressFill" class="audio-progress-fill" style="width:0%;"></div>
+                                    </div>
+                                    <span id="pendingAudioTime" class="audio-time">0:00 / ${formatTime(dur)}</span>
                                 </div>
-                                <span id="pendingAudioTime" class="audio-time">0:00 / ${formatTime(dur)}</span>
                             </div>
-                            <button type="button" class="preview-remove" onclick="clearPendingAudio()">×</button>
+                            <button type="button" class="preview-remove audio-remove" onclick="clearPendingAudio()">×</button>
                         </div>`;
                 }
                 if (inputHtml) {
@@ -8767,6 +8826,11 @@ const CAPSULE_POSITIONS = [
             }
             if (pendingAudio && pendingAudio.url) URL.revokeObjectURL(pendingAudio.url);
             pendingAudio = null;
+            // Освобождаем поток микрофона при отмене записи
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(t => t.stop());
+                mediaStream = null;
+            }
             renderAttachmentPreview();
             updateSendButtonState();
         }

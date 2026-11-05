@@ -1373,6 +1373,12 @@
         }
 
         /* --- Аудиоплеер --- */
+        #attachmentPreview .audio-player-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
         #attachmentPreview .audio-player {
             display: flex;
             align-items: center;
@@ -1382,6 +1388,13 @@
             border-radius: 18px;
             width: max-content;
             max-width: 100%;
+        }
+
+        #attachmentPreview .preview-remove.audio-remove {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            z-index: 2;
         }
 
         #attachmentPreview .audio-play-btn {
