@@ -8159,19 +8159,60 @@ const CAPSULE_POSITIONS = [
                 content.appendChild(img);
             }
             
-            // Слайдер зума
+            // === СЛАЙДЕР ЗУМА ===
             const slider = document.getElementById('zoomSlider');
             const zoomLabel = document.getElementById('zoomValue');
             slider.value = 100;
             zoomLabel.textContent = '100%';
             
+            // === ПАН (ПЕРЕТАСКИВАНИЕ) ===
+            let isPanning = false;
+            let startX = 0, startY = 0;
+            let translateX = 0, translateY = 0;
+            let startTranslateX = 0, startTranslateY = 0;
+            let currentScale = 1;
+            
+            function updateTransform() {
+                img.style.transform = 'scale(' + currentScale + ') translate(' + translateX + 'px, ' + translateY + 'px)';
+            }
+            
+            img.addEventListener('mousedown', function(e) {
+                if (currentScale <= 1) return;
+                if (e.button !== 0) return;
+                isPanning = true;
+                startX = e.clientX;
+                startY = e.clientY;
+                startTranslateX = translateX;
+                startTranslateY = translateY;
+                img.style.cursor = 'grabbing';
+                e.preventDefault();
+            });
+            
+            document.addEventListener('mousemove', function(e) {
+                if (!isPanning) return;
+                translateX = startTranslateX + (e.clientX - startX);
+                translateY = startTranslateY + (e.clientY - startY);
+                updateTransform();
+            });
+            
+            document.addEventListener('mouseup', function() {
+                if (isPanning) {
+                    isPanning = false;
+                    img.style.cursor = currentScale > 1 ? 'grab' : 'default';
+                }
+            });
+            
             slider.oninput = function() {
                 const val = parseInt(this.value);
                 zoomLabel.textContent = val + '%';
                 const scale = val / 100;
-                if (content.firstElementChild && content.firstElementChild.tagName === 'IMG') {
-                    content.firstElementChild.style.transform = 'scale(' + scale + ')';
+                currentScale = scale;
+                if (scale <= 1) {
+                    translateX = 0;
+                    translateY = 0;
                 }
+                updateTransform();
+                img.style.cursor = scale > 1 ? 'grab' : 'default';
             };
             
             viewer.classList.add('active');
