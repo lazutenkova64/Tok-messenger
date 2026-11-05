@@ -220,7 +220,7 @@
                 <button class="attach-btn" onclick="document.getElementById('imageInput').click()">📎</button>
                 <input type="file" id="imageInput" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
                 <div class="input-wrapper">
-                    <div id="attachmentPreview" style="display: none; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 12px; margin-bottom: 8px; width: max-content; max-width: 100%;"></div>
+                    <div id="attachmentPreview" style="display: none; position: absolute; bottom: 100%; left: 10px; margin-bottom: 6px; background: rgba(20,20,30,0.92); padding: 5px; border-radius: 10px; z-index: 100; width: max-content; max-width: 200px; box-shadow: 0 4px 16px rgba(0,0,0,0.5);"></div>
                     <div class="emoji-picker" id="emojiPicker" style="display: none;"></div>
                     <textarea 
                         class="message-input" 
