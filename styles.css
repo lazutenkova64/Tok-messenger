@@ -687,6 +687,14 @@
             background-color: rgba(74, 140, 255, 0.05);
         }
 
+        #attachmentPreview {
+            width: auto !important;
+            max-width: 100% !important;
+            background: transparent !important;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
         .chat-header {
             padding: 8px 12px;
             border-bottom: 1px solid var(--glass-border) !important;
