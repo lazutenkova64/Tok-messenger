@@ -286,42 +286,49 @@
         </div>
     </div>
 
-    <div class="modal" id="profileModal" onclick="if (event.target === this) closeProfileModal();">
-        <div class="modal-content">
-            <button class="close-btn" onclick="closeProfileModal()">×</button>
-            <h2>Профиль</h2>
-            <div style="text-align: center; margin-bottom: 20px;">
-                <div class="avatar" style="margin: 0 auto; cursor: pointer;" id="profileAvatarLarge" onclick="openAvatarModal()">👤</div>
-                <small style="color: var(--text-secondary); display: block; margin-top: 8px;">Нажмите для смены аватара</small>
+    <!-- ========== PROFILE FLOATING WIDGET ========== -->
+    <div id="profileWidget" style="display:none; position:fixed; z-index:9998; width:340px; max-width:calc(100vw - 24px); max-height:calc(100vh - 80px); background:rgba(15,15,28,0.96); backdrop-filter:blur(28px); -webkit-backdrop-filter:blur(28px); border:1px solid rgba(255,255,255,0.1); border-radius:20px; box-shadow:0 16px 48px rgba(0,0,0,0.5),0 0 0 1px rgba(74,140,255,0.12); overflow:hidden; user-select:none; flex-direction:column;">
+        <!-- Header / drag handle -->
+        <div id="profileWidgetHeader" style="display:flex; align-items:center; justify-content:space-between; padding:14px 16px 10px; border-bottom:1px solid rgba(255,255,255,0.06); cursor:grab;">
+            <span style="font-size:15px; font-weight:600; color:#fff;">Профиль</span>
+            <div style="display:flex; gap:6px;">
+                <button id="profileMinimizeBtn" onclick="event.stopPropagation(); minimizeProfileWidget()" style="width:30px;height:30px;border-radius:50%;border:none;background:rgba(255,255,255,0.08);color:#aaa;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;" title="Свернуть">🔽</button>
+                <button id="profileCloseBtn" onclick="event.stopPropagation(); closeProfileWidget()" style="width:30px;height:30px;border-radius:50%;border:none;background:rgba(255,255,255,0.08);color:#aaa;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;" title="Закрыть">×</button>
             </div>
-            <input type="text" class="modal-input" id="profileNameInput" placeholder="Имя" maxlength="20">
-            <input type="text" class="modal-input" id="profileBioInput" placeholder="О себе">
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 20px; color: var(--text-secondary);">
+        </div>
+        <!-- Content -->
+        <div style="overflow-y:auto; padding:16px; flex:1; -webkit-overflow-scrolling:touch;">
+            <div style="text-align:center; margin-bottom:16px;">
+                <div id="profileWidgetAvatar" onclick="event.stopPropagation(); openAvatarModal()" style="width:72px;height:72px;border-radius:50%;background-color:var(--accent-blue);display:flex;align-items:center;justify-content:center;font-size:32px;color:#fff;cursor:pointer;margin:0 auto;box-shadow:0 4px 16px rgba(0,122,255,0.4);background-size:cover;background-position:center;background-repeat:no-repeat;">👤</div>
+                <small style="color:var(--text-secondary);display:block;margin-top:6px;font-size:11px;">Нажмите для смены аватара</small>
+            </div>
+            <input type="text" class="modal-input" id="profileNameInput" placeholder="Имя" maxlength="20" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
+            <input type="text" class="modal-input" id="profileBioInput" placeholder="О себе" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;color:var(--text-secondary);font-size:14px;">
                 <input type="checkbox" id="profileDNDCheckbox">
                 <label for="profileDNDCheckbox">Не беспокоить</label>
             </div>
-            
-            <h3 style="margin: 20px 0 10px; color: var(--text-primary); font-size: 16px; font-weight: 600;">Интенсивность стекла</h3>
-            <div style="margin: 12px 0 20px;">
-                <input type="range" id="glassIntensitySlider" min="0" max="100" value="40" step="1" 
-                       style="width: 100%; height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent-blue) 0%, var(--accent-blue) 40%, rgba(255,255,255,0.1) 40%, rgba(255,255,255,0.1) 100%); appearance: none; -webkit-appearance: none; outline: none; cursor: pointer;"
-                       oninput="updateGlassIntensity(this.value)">
-                <div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; color: var(--text-secondary);">
+            <h3 style="margin:0 0 8px;color:var(--text-primary);font-size:14px;font-weight:600;">Интенсивность стекла</h3>
+            <div style="margin-bottom:16px;">
+                <input type="range" id="glassIntensitySlider" min="0" max="100" value="40" step="1" style="width:100%;height:6px;border-radius:3px;background:linear-gradient(to right,var(--accent-blue) 0%,var(--accent-blue) 40%,rgba(255,255,255,0.1) 40%,rgba(255,255,255,0.1) 100%);appearance:none;-webkit-appearance:none;outline:none;cursor:pointer;" oninput="updateGlassIntensity(this.value)">
+                <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--text-secondary);">
                     <span>Минимум</span>
                     <span id="glassIntensityValue">40%</span>
                     <span>Максимум</span>
                 </div>
             </div>
-            
-            <button class="modal-btn" onclick="saveProfile()">Сохранить</button>
-            
-            <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-light); text-align: center;">
-                <button onclick="logout()" style="background: none; border: none; color: #ff3b30; font-size: 15px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 12px; transition: background 0.15s;" onmouseover="this.style.background='rgba(255,59,48,0.1)'" onmouseout="this.style.background='none'">
-                    <span style="font-size: 18px;">🚪</span>
-                    <span>Выйти</span>
+            <button class="modal-btn" onclick="saveProfile()" style="width:100%;">Сохранить</button>
+            <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border-light);text-align:center;">
+                <button onclick="logout()" style="background:none;border:none;color:#ff3b30;font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;transition:background 0.15s;" onmouseover="this.style.background='rgba(255,59,48,0.1)'" onmouseout="this.style.background='none'">
+                    <span style="font-size:18px;">🚪</span><span>Выйти</span>
                 </button>
             </div>
         </div>
+    </div>
+    <!-- Profile capsule (minimized) -->
+    <div id="profileCapsule" style="position:fixed; z-index:9998; cursor:grab; padding:6px 10px 6px 6px; background:rgba(20,20,35,0.95); backdrop-filter:blur(28px); -webkit-backdrop-filter:blur(28px); border:1px solid rgba(255,255,255,0.1); border-radius:100px; box-shadow:0 12px 40px rgba(0,0,0,0.6),0 0 0 1px rgba(74,140,255,0.15); display:none; align-items:center; gap:8px;" onclick="restoreProfileWidget()">
+        <div id="profileCapsuleAvatar" style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#4a8cff,#8c5aff);background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:600;flex-shrink:0;">👤</div>
+        <div style="font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;" id="profileCapsuleName">Профиль</div>
     </div>
 
     <div class="modal" id="avatarModal">
@@ -571,7 +578,8 @@
         // ========== ИНИЦИАЛИЗАЦИЯ SUPABASE ==========
         const DB_URL = "https://olqwgfesedzrnpwfwqpa.supabase.co";
         const DB_ANON_KEY = "sb_publishable_nuCZ7nbXGaseOjl8VIsKpA_-o1MEZlY";
-        const ABLY_API_KEY = "pYHevw.z2CzIQ:h2xngSLO4hPhPqsM_ZX_VuX4XVhtIeVY3sEwisavycQ";
+        // ABLY DEPRECATED: API key no longer used — Supabase Realtime handles all realtime
+        // const ABLY_API_KEY = "pYHevw.z2CzIQ:h2xngSLO4hPhPqsM_ZX_VuX4XVhtIeVY3sEwisavycQ";
 
         if (typeof supabase === 'undefined') {
             throw new Error('Библиотека Supabase не загрузилась. Проверьте подключение к интернету.');
@@ -1463,7 +1471,8 @@
                         });
                         localStorage.setItem(`myChats_${currentUser.id}`, JSON.stringify(myChats));
                         
-                        if (ably) subscribeToChatChannel(existingChat.id);
+                        // ABLY DEPRECATED: subscribeToChatChannel is disabled
+                        // if (ably) subscribeToChatChannel(existingChat.id);
                     }
                 } else {
                     const newChat = {
@@ -1494,7 +1503,8 @@
                     });
                     localStorage.setItem(`myChats_${currentUser.id}`, JSON.stringify(myChats));
                     
-                    if (ably) subscribeToChatChannel(data[0].id);
+                    // ABLY DEPRECATED: subscribeToChatChannel is disabled
+                    // if (ably) subscribeToChatChannel(data[0].id);
                 }
             } catch (err) {
                 console.error('Error in ensureSavedMessagesChat:', err);
@@ -1716,7 +1726,7 @@
                         
                         setupSupabaseCallChannel();
                         
-                        initAbly();
+                        // initAbly(); // ABLY DEPRECATED — Supabase Realtime handles all realtime
                         startHeartbeat();
                         startPresenceUpdates();
                         startStatusUpdates();
@@ -1900,7 +1910,7 @@
                 
                 setupSupabaseCallChannel();
                 
-                initAbly();
+                // initAbly(); // ABLY DEPRECATED — Supabase Realtime handles all realtime
                 startHeartbeat();
                 startPresenceUpdates();
                 startStatusUpdates();
@@ -2102,24 +2112,24 @@
                 reactionsGlobalChannel = null;
             }
             
+            // ABLY DEPRECATED: ably is never initialized, no cleanup needed
+            /*
             if (ably) {
                 try {
                     subscribedChannels.clear();
-                    
                     myChats.forEach(chat => {
                         const channel = ably.channels.get(`tok_chat_${chat.id}`);
                         channel.unsubscribe();
                     });
-                    
                     const presenceChannel = ably.channels.get('tok_global_online');
                     if (presenceChannel.state === 'attached') {
                         try { presenceChannel.presence.leave(); } catch (e) {}
                     }
-                    
                     ably.close();
                 } catch (e) {}
                 ably = null;
             }
+            */
             
             ablyUserChannel = null;
             userChannelSubscribed = false;
@@ -2440,9 +2450,11 @@
             }
         }
 
+        // ========== subscribeToChatChannel (ABLY — DEPRECATED) ==========
+        // Supabase Realtime handles all these events via postgres_changes in subscribeToSupabaseChat()
+        /*
         function subscribeToChatChannel(chatId) {
             if (!ably || !currentUser) return;
-            
             const channelName = `tok_chat_${chatId}`;
             const chatChannel = ably.channels.get(channelName, { params: { rewind: '1' } });
             if (subscribedChannels.has(channelName)) {
@@ -2451,8 +2463,6 @@
                 return;
             }
             subscribedChannels.add(channelName);
-            
-            // --- DELIVERY RECEIPT ---
             chatChannel.subscribe('delivery_receipt', (data) => {
                 const { messageId } = data.data;
                 if (messageStatuses[messageId]) {
@@ -2461,15 +2471,11 @@
                 }
                 if (currentChat && currentChat.id === chatId) renderMessages();
             });
-            
-            // --- READ RECEIPT ---
             chatChannel.subscribe('read_receipt', (data) => {
                 const { messageId, messageIds } = data.data;
                 if (Array.isArray(messageIds)) {
                     messageIds.forEach(id => {
-                        if (messageStatuses[id]) {
-                            messageStatuses[id].status = 'read';
-                        }
+                        if (messageStatuses[id]) messageStatuses[id].status = 'read';
                     });
                     saveMessageStatuses();
                 } else if (messageId && messageStatuses[messageId]) {
@@ -2478,8 +2484,6 @@
                 }
                 if (currentChat && currentChat.id === chatId) renderMessages();
             });
-            
-            // --- DELETE ---
             chatChannel.subscribe('delete', (data) => {
                 const { messageId } = data.data;
                 if (!deletedMessages[chatId]) deletedMessages[chatId] = [];
@@ -2493,8 +2497,6 @@
                     updateChatsList();
                 }
             });
-            
-            // --- EDIT ---
             chatChannel.subscribe('edit', (data) => {
                 const { messageId, newText } = data.data;
                 if (messages[chatId]) {
@@ -2506,21 +2508,15 @@
                     }
                 }
             });
-
-            // --- CHAT DELETED ---
             chatChannel.subscribe('chat_deleted', (data) => {
                 const { chatId: deletedChatId } = data.data || {};
                 if (deletedChatId !== chatId) return;
-                
                 locallyDeletedChats.add(chatId);
                 saveLocallyDeletedChats();
-                
                 myChats = myChats.filter(c => c.id !== chatId);
                 localStorage.setItem(`myChats_${currentUser.id}`, JSON.stringify(myChats));
-                
                 delete messages[chatId];
                 delete unreadCounts[chatId];
-                
                 if (currentChat && currentChat.id === chatId) {
                     currentChat = null;
                     renderMessages();
@@ -2528,101 +2524,51 @@
                     closeUserProfileModal();
                     showSidebarOnMobile();
                 }
-                
                 updateChatsList();
                 updateUnreadCounts();
                 updateAppBadge();
-                
                 if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-                    try {
-                        new Notification('Чат удалён', { body: 'Собеседник удалил чат' });
-                    } catch (e) {}
+                    try { new Notification('Чат удалён', { body: 'Собеседник удалил чат' }); } catch (e) {}
                 }
             });
-            
-            // --- NEW MESSAGE (все сообщения — догрузка из Supabase) ---
             chatChannel.subscribe('new_message', async (message) => {
                 const { id: messageId, chat_id: msgChatId, sender_id } = message.data;
                 if (sender_id === currentUser.id) return;
                 if (!msgChatId) return;
-
-                // ДЕДУПЛИКАЦИЯ: если Supabase Realtime уже добавил — пропускаем
                 if (messages[msgChatId] && messages[msgChatId].some(m => m.id === messageId)) return;
-                
-                // Догружаем полное сообщение из Supabase (только нужные поля)
                 try {
-                    const { data, error } = await db
-                        .from('messages')
-                        .select('id,chat_id,sender_id,text,created_at,is_admin,edited,reply_to,audio,image,duration')
-                        .eq('id', messageId)
-                        .single();
+                    const { data, error } = await db.from('messages').select('id,chat_id,sender_id,text,created_at,is_admin,edited,reply_to,audio,image,duration').eq('id', messageId).single();
                     if (error || !data) return;
-                    
                     if (!messages[msgChatId]) messages[msgChatId] = [];
-                    const exists = messages[msgChatId].some(m => m.id === messageId);
-                    if (exists) return;
-                    
+                    if (messages[msgChatId].some(m => m.id === messageId)) return;
                     const sender = allUsers.find(u => u.id === data.sender_id) || { username: message.data.sender_name || 'Неизвестно', avatar: '👤', is_vip: false, is_admin: false };
-                    
                     messages[msgChatId].push({
-                        id: data.id,
-                        chatId: data.chat_id,
-                        sender: data.sender_id,
-                        senderName: sender.username,
-                        senderIsVip: sender.is_vip,
-                        senderIsAdmin: sender.is_admin,
-                        text: data.text,
-                        audio: data.audio,
-                        image: data.image,
-                        duration: data.duration,
+                        id: data.id, chatId: data.chat_id, sender: data.sender_id,
+                        senderName: sender.username, senderIsVip: sender.is_vip, senderIsAdmin: sender.is_admin,
+                        text: data.text, audio: data.audio, image: data.image, duration: data.duration,
                         time: new Date(data.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                         timestamp: new Date(data.created_at).getTime(),
-                        isAdmin: data.is_admin || false,
-                        edited: data.edited || false,
-                        type: 'in',
+                        isAdmin: data.is_admin || false, edited: data.edited || false, type: 'in',
                         reply_to: data.reply_to || null
                     });
                     messages[msgChatId].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-
-                    // Если чат был удалён «у себя», новое сообщение возвращает его
-                    if (locallyDeletedChats.has(msgChatId)) {
-                        locallyDeletedChats.delete(msgChatId);
-                        saveLocallyDeletedChats();
-                        // cut-off НЕ трогаем — старые сообщения остаются скрытыми
-                    }
-
+                    if (locallyDeletedChats.has(msgChatId)) { locallyDeletedChats.delete(msgChatId); saveLocallyDeletedChats(); }
                     if (getNotificationState(msgChatId)) playIncomingMessageSound();
-                    
-                    if (currentChat?.id !== msgChatId) {
-                        unreadCounts[msgChatId] = (unreadCounts[msgChatId] || 0) + 1;
-                    }
-                    
+                    if (currentChat?.id !== msgChatId) { unreadCounts[msgChatId] = (unreadCounts[msgChatId] || 0) + 1; }
                     if (currentChat && currentChat.id === msgChatId) {
                         renderMessages();
                         markMessagesAsRead(msgChatId);
-                        setTimeout(() => {
-                            const container = document.getElementById('messagesContainer');
-                            if (container) { container.style.scrollBehavior = 'auto'; container.scrollTop = container.scrollHeight; }
-                        }, 50);
+                        setTimeout(() => { const c = document.getElementById('messagesContainer'); if (c) { c.style.scrollBehavior = 'auto'; c.scrollTop = c.scrollHeight; } }, 50);
                     }
-                    
-                    updateChatsList();
-                    updateUnreadCounts();
-                    updateAppBadge();
-                } catch (e) {
-                    console.error('[new_message] Failed to fetch from Supabase:', e);
-                }
+                    updateChatsList(); updateUnreadCounts(); updateAppBadge();
+                } catch (e) { console.error('[new_message] Failed to fetch from Supabase:', e); }
             });
-            
-            // Attach после подписок
             chatChannel.attach((err) => {
-                if (err) {
-                    console.error('Failed to attach to channel ' + channelName + ':', err);
-                    return;
-                }
+                if (err) { console.error('Failed to attach to channel ' + channelName + ':', err); return; }
                 console.log('[channel] Attached to', channelName);
             });
         }
+        */
 
         // ========== SUPABASE REALTIME ==========
         // ПЕРЕКРЫТИЕ С ABLY: обе технологии слушают одно и то же для одного чата:
@@ -2818,11 +2764,12 @@
                 
                 publicChats.push(createdChat);
                 
-                if (ably) {
+                // ABLY DEPRECATED: Supabase Realtime handles new-chat via postgres_changes
+                /*                if (ably) {
                     const globalChatsChannel = ably.channels.get('tok_global_chats');
                     globalChatsChannel.publish('new-chat', createdChat).catch(() => {});
                 }
-                
+*/                
                 if (!myChats.find(c => c.id === createdChat.id)) {
                     myChats.push(createdChat);
                     localStorage.setItem(`myChats_${currentUser.id}`, JSON.stringify(myChats));
@@ -2918,6 +2865,8 @@
 
             // 6. Обновляем список и переходим в чат
             updateChatsList();
+            // ABLY DEPRECATED: Supabase Realtime handles new-private-chat
+            /*
             if (ably) {
                 try {
                     ably.channels.get(`user-${user.id}`).publish('new-private-chat', {
@@ -2926,7 +2875,9 @@
                     });
                 } catch (e) {}
             }
-            subscribeToChatChannel(privateChat.id);
+            */
+            // subscribeToChatChannel is disabled — Supabase Realtime handles new messages
+            // subscribeToChatChannel(privateChat.id);
             joinChat(privateChat);
         }
 
@@ -2958,7 +2909,8 @@
             cancelReply();
 
             // Subscribe to the chat channel FIRST for real-time messages
-            subscribeToChatChannel(chat.id);
+            // ABLY DEPRECATED: subscribeToChatChannel is disabled — Supabase Realtime handles messages
+            // subscribeToChatChannel(chat.id);
             subscribeToSupabaseChat(chat.id);
             subscribeToTypingChannel(chat.id);
             loadReactionsForChat(chat.id);
@@ -3526,6 +3478,8 @@
                         if (currentChat && currentChat.id === messages[currentChat.id][msgIndex]?.chatId) renderMessages();
                         requestAnimationFrame(() => { renderMessages(); });
 
+                        // ABLY DEPRECATED: Supabase Realtime handles new_message via postgres_changes
+                        /*
                         if (ably) {
                             const payload = {
                                 id: realId,
@@ -3546,6 +3500,7 @@
                                 }
                             }
                         }
+                        */
                     }
                                 } catch (err) {
                     console.error('Ошибка при сохранении:', err);
@@ -3666,6 +3621,8 @@
                     if (currentChat && currentChat.id === messages[currentChat.id][msgIndex]?.chatId) renderMessages();
                     requestAnimationFrame(() => { renderMessages(); });
 
+                    // ABLY DEPRECATED: Supabase Realtime handles new_message via postgres_changes
+                    /*
                     if (ably) {
                         const payload = {
                             id: realId,
@@ -3684,6 +3641,7 @@
                             }
                         }
                     }
+                    */
                 }
             } catch (err) {
                 if (!pendingMessages[currentUser.id]) pendingMessages[currentUser.id] = [];
@@ -3832,6 +3790,8 @@
                     if (currentChat && currentChat.id === messages[currentChat.id][msgIndex]?.chatId) renderMessages();
                     requestAnimationFrame(() => { renderMessages(); });
 
+                    // ABLY DEPRECATED: Supabase Realtime handles new_message via postgres_changes
+                    /*
                     if (ably) {
                         const payload = {
                             id: realId,
@@ -3850,6 +3810,7 @@
                             }
                         }
                     }
+                    */
                 }
             } catch (err) {
                 if (!pendingMessages[currentUser.id]) pendingMessages[currentUser.id] = [];
@@ -3918,10 +3879,13 @@
             localStorage.setItem('messageQueue', JSON.stringify(messageQueue));
             
             messagesToSend.forEach(message => {
+                // ABLY DEPRECATED: Supabase Realtime handles messages via postgres_changes
+                /*
                 if (ably) {
                     const chatChannel = ably.channels.get(`tok_chat_${message.chat_id}`);
                     chatChannel.publish('message', message).catch(() => {});
                 }
+                */
             });
         }
 
@@ -4788,7 +4752,8 @@
                     .in('id', unreadIds).is('read_at', null);
             } catch (e) { console.warn('[read_at update]', e); }
 
-            // 2) Публикуем read_receipt через Ably (для мгновенного обновления у отправителя)
+            // 2) Ably read_receipt — DEPRECATED: Supabase Realtime handles read_at via postgres_changes
+            /*
             if (ably && currentChat && !currentChat.is_public) {
                 const bySender = {};
                 unreadIds.forEach(id => {
@@ -4804,6 +4769,7 @@
                     } catch (e) {}
                 });
             }
+            */
             // локальный статус
             unreadIds.forEach(id => { messageStatuses[id] = { status: 'read', readAt: Date.now() }; });
             saveMessageStatuses();
@@ -4831,7 +4797,10 @@
             updateAppBadge();
         }
 
-        // ========== ABLY ==========
+        // ========== ABLY (DEPRECATED — Supabase Realtime handles all realtime) ==========
+        // ABLY IS DISABLED — all realtime events are handled by Supabase Realtime (postgres_changes + presence)
+        // Kept commented for reference; remove entirely when ready.
+        /*
         function initAbly() {
             if (!currentUser) return;
             
@@ -4870,32 +4839,21 @@
                 return;
             }
 
-            // Убран для уменьшения шума в консоли
-            // ably.connection.on((stateChange) => {
-            //     console.log('ABLY STATE:', stateChange.current, 'REASON:', stateChange.reason);
-            // });
-
             ably.connection.on('connected', () => {
-                // console.log('Connected to Ably');
-                
                 if (ablyReconnectTimer) {
                     clearTimeout(ablyReconnectTimer);
                     ablyReconnectTimer = null;
                 }
-                
                 subscribedChannels.clear();
-                
                 setupUserChannel();
                 setupPresenceChannel();
                 setupGlobalChatsChannel();
-
                 myChats.forEach(chat => {
                     subscribeToChatChannel(chat.id);
                 });
             });
 
             ably.connection.on('disconnected', () => {
-                // console.log('Ably disconnected, attempting to reconnect...');
                 if (ablyReconnectTimer) clearTimeout(ablyReconnectTimer);
                 ablyReconnectTimer = setTimeout(() => {
                     if (currentUser && ably && ably.connection.state !== 'connected') {
@@ -4936,7 +4894,6 @@
                 } else {
                     console.log('[heartbeat] Ably connected OK');
                 }
-                // Отправляем ping через канал presence, чтобы Ably видел активность и не разрывал idle
                 try {
                     const presenceChannel = ably.channels.get('tok_global_online');
                     if (presenceChannel && presenceChannel.state === 'attached') {
@@ -4950,6 +4907,7 @@
                 } catch (e) {}
             }, 20000);
         }
+        */
 
         // ========== ГЛОБАЛЬНЫЙ КАНАЛ РЕАКЦИЙ (один на всё приложение) ==========
         function ensureReactionsGlobalChannel() {
@@ -5087,10 +5045,12 @@
             supabasePresenceChannel = ch;
         }
 
+        // ========== setupGlobalChatsChannel (ABLY — DEPRECATED) ==========
+        // Supabase Realtime handles global chat events via postgres_changes
+        /*
         function setupGlobalChatsChannel() {
             if (!ably) return;
             const channel = ably.channels.get('tok_global_chats');
-            
             channel.subscribe('new-chat', (message) => {
                 const newChat = message.data;
                 if (!publicChats.find(c => c.id === newChat.id)) {
@@ -5098,13 +5058,10 @@
                     if (currentTab === 'public') updateChatsList();
                 }
             });
-            
             channel.subscribe('chat_deleted', (message) => {
                 const { chatId, deletedBy } = message.data || {};
                 if (!chatId || deletedBy === currentUser.id) return;
-                
                 publicChats = publicChats.filter(c => c.id !== chatId);
-                
                 if (myChats.some(c => c.id === chatId && c.is_public)) {
                     locallyDeletedChats.add(chatId);
                     saveLocallyDeletedChats();
@@ -5112,7 +5069,6 @@
                     localStorage.setItem(`myChats_${currentUser.id}`, JSON.stringify(myChats));
                     delete messages[chatId];
                     delete unreadCounts[chatId];
-                    
                     if (currentChat && currentChat.id === chatId) {
                         currentChat = null;
                         renderMessages();
@@ -5120,12 +5076,12 @@
                         showSidebarOnMobile();
                     }
                 }
-                
                 updateChatsList();
                 updateUnreadCounts();
                 updateAppBadge();
             });
         }
+        */
 
         function setupUserChannel() {
             if (!ably || !currentUser) return;
@@ -5683,6 +5639,7 @@
         function startHeartbeat() {
             if (heartbeatInterval) clearInterval(heartbeatInterval);
             heartbeatInterval = setInterval(() => {
+                // ABLY DEPRECATED: ably is never initialized, heartbeat only checks connectivity
                 if (ably && ably.connection.state === 'connected' && currentUser) {
                     try {
                         const presenceChannel = ably.channels.get('tok_global_online');
@@ -5706,6 +5663,7 @@
         function startPresenceUpdates() {
             if (presenceUpdateInterval) clearInterval(presenceUpdateInterval);
             presenceUpdateInterval = setInterval(() => {
+                // ABLY DEPRECATED: ably is never initialized — Supabase presence handles online status
                 if (ably && ably.connection.state === 'connected' && currentUser) {
                     try {
                         const presenceChannel = ably.channels.get('tok_global_online');
@@ -5735,11 +5693,16 @@
         }
 
         async function handleBeforeUnload() {
-            if (currentUser && ably) {
+            if (currentUser) {
                 try {
                     await updateUserLastSeen();
-                    const ch = ably.channels.get('tok_global_online');
-                    if (ch.state === 'attached') ch.presence.leave();
+                    // ABLY DEPRECATED: ably presence leave removed — Supabase handles disconnect
+                    /*
+                    if (ably) {
+                        const ch = ably.channels.get('tok_global_online');
+                        if (ch.state === 'attached') ch.presence.leave();
+                    }
+                    */
                 } catch (e) {}
             }
         }
@@ -7785,7 +7748,17 @@ const CAPSULE_POSITIONS = [
         }
         window.minimizeCallWindow = minimizeCallWindow;
 
-        function makeDraggable(el) {
+        function makeDraggable(el, options) {
+            // options: { positions, findNearest, applyPosition, onClick }
+            // positions: array of position objects (default: CAPSULE_POSITIONS)
+            // findNearest: function(x, y) -> id (default: findNearestPosition)
+            // applyPosition: function(pos) (default: applyCapsulePosition)
+            // onClick: function called on click (no drag) (default: restoreCallWindow)
+            const positions = (options && options.positions) || CAPSULE_POSITIONS;
+            const findNearest = (options && options.findNearest) || findNearestPosition;
+            const applyPosition = (options && options.applyPosition) || applyCapsulePosition;
+            const onClick = (options && options.onClick) || restoreCallWindow;
+            
             let isDragging = false;
             let startX = 0, startY = 0;
             let currentX = 0, currentY = 0;
@@ -7825,11 +7798,11 @@ const CAPSULE_POSITIONS = [
                     const rect = el.getBoundingClientRect();
                     const centerX = rect.left + rect.width / 2;
                     const centerY = rect.top + rect.height / 2;
-                    const nearestId = findNearestPosition(centerX, centerY);
-                    const nearestPos = CAPSULE_POSITIONS.find(p => p.id === nearestId);
-                    applyCapsulePosition(nearestPos);
-                } else {
-                    restoreCallWindow();
+                    const nearestId = findNearest(centerX, centerY);
+                    const nearestPos = positions.find(p => p.id === nearestId);
+                    applyPosition(nearestPos);
+                } else if (onClick) {
+                    onClick();
                 }
             };
             
@@ -7907,31 +7880,201 @@ const CAPSULE_POSITIONS = [
             document.getElementById('chatNameInput').value = '';
         }
 
-        function openProfileModal() {
+        // ========== PROFILE FLOATING WIDGET ==========
+        let profileWidgetMinimized = false;
+        const PROFILE_CAPSULE_POSITIONS = [
+            { id: 0, top: 80,  left: 220,               name: 'tl' },
+            { id: 1, top: 80,  centerX: true,           name: 'tc' },
+            { id: 2, top: 80,  right: 60,               name: 'tr' },
+            { id: 3, top: null, centerY: true, left: 20,    name: 'ml' },
+            { id: 4, top: null, centerY: true, right: 20,   name: 'mr' },
+            { id: 5, bottom: 140, left: 20,             name: 'bl' },
+            { id: 6, bottom: 140, centerX: true,        name: 'bc' },
+            { id: 7, bottom: 140, right: 200,           name: 'br' }
+        ];
+
+        function getProfileCapsuleCoords(pos) {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            let x = 0, y = 0;
+            if (pos.centerX) x = w / 2;
+            else if (pos.left !== undefined) x = pos.left;
+            else if (pos.right !== undefined) x = w - pos.right;
+            if (pos.centerY) y = h / 2;
+            else if (pos.top !== undefined && pos.top !== null) y = pos.top;
+            else if (pos.bottom !== undefined) y = h - pos.bottom;
+            return { x, y };
+        }
+
+        function applyProfilePosition(pos) {
+            const widget = document.getElementById('profileWidget');
+            if (!widget) return;
+            const coords = getProfileCapsuleCoords(pos);
+            const rect = widget.getBoundingClientRect();
+            const widgetWidth = rect.width || 340;
+            
+            const offsets = {
+                0: { dx: -0.4, dy: 0 },
+                2: { dx: -1.6, dy: 0 },
+                4: { dx: -1.0, dy: 0 },
+                7: { dx: -0.45, dy: 0 }
+            };
+            const offset = offsets[pos.id] || { dx: 0, dy: 0 };
+            const shiftX = offset.dx * widgetWidth;
+            
+            widget.style.transition = 'all 0.4s cubic-bezier(0.22, 1, 0.36, 1)';
+            widget.style.left = (coords.x + shiftX) + 'px';
+            widget.style.top = coords.y + 'px';
+            widget.style.transform = pos.centerX ? 'translateX(-50%)' : 'translateX(0)';
+            widget.style.right = 'auto';
+            widget.style.bottom = 'auto';
+            localStorage.setItem('profilePosition', String(pos.id));
+        }
+
+        function findNearestProfilePosition(x, y) {
+            let nearest = 0;
+            let minDist = Infinity;
+            PROFILE_CAPSULE_POSITIONS.forEach(pos => {
+                const coords = getProfileCapsuleCoords(pos);
+                const dist = Math.hypot(x - coords.x, y - coords.y);
+                if (dist < minDist) { minDist = dist; nearest = pos.id; }
+            });
+            return nearest;
+        }
+
+        function openProfileWidget() {
             if (!currentUser) return;
             document.getElementById('profileNameInput').value = currentUser.name;
             document.getElementById('profileBioInput').value = currentUser.bio || '';
             document.getElementById('profileDNDCheckbox').checked = currentUser.dnd || false;
             
             const safeAvatar = window.normalizeAvatar(currentUser.avatar, currentUser.name);
-            const avatarLarge = document.getElementById('profileAvatarLarge');
+            const avatarEl = document.getElementById('profileWidgetAvatar');
             if (window.isAvatarUrl(safeAvatar)) {
-                avatarLarge.style.backgroundImage = `url('${safeAvatar}')`;
-                avatarLarge.style.backgroundSize = 'cover';
-                avatarLarge.style.backgroundPosition = 'center';
-                avatarLarge.textContent = '';
+                avatarEl.style.backgroundImage = `url('${safeAvatar}')`;
+                avatarEl.style.backgroundSize = 'cover';
+                avatarEl.style.backgroundPosition = 'center';
+                avatarEl.textContent = '';
             } else {
-                avatarLarge.style.backgroundImage = '';
-                avatarLarge.textContent = safeAvatar || '👤';
+                avatarEl.style.backgroundImage = '';
+                avatarEl.textContent = safeAvatar || '👤';
             }
             
-            document.getElementById('profileModal').classList.add('active');
-            loadGlassIntensity();
+            const widget = document.getElementById('profileWidget');
+            widget.style.display = 'flex';
+            widget.style.transition = 'none';
+            
+            const saved = localStorage.getItem('profilePosition');
+            const isMobile = window.innerWidth <= 768;
+            let startPos;
+            if (saved !== null) {
+                startPos = PROFILE_CAPSULE_POSITIONS.find(p => p.id === parseInt(saved)) || PROFILE_CAPSULE_POSITIONS[2];
+            } else {
+                startPos = isMobile ? PROFILE_CAPSULE_POSITIONS[5] : PROFILE_CAPSULE_POSITIONS[2];
+            }
+            applyProfilePosition(startPos);
+            
+            setTimeout(() => {
+                makeDraggable(document.getElementById('profileWidget'), {
+                    positions: PROFILE_CAPSULE_POSITIONS,
+                    findNearest: findNearestProfilePosition,
+                    applyPosition: applyProfilePosition,
+                    onClick: null // no click action for profile widget
+                });
+                loadGlassIntensity();
+            }, 50);
         }
 
-        function closeProfileModal() {
-            document.getElementById('profileModal').classList.remove('active');
+        function closeProfileWidget() {
+            const widget = document.getElementById('profileWidget');
+            widget.style.display = 'none';
+            widget.style.transition = 'none';
         }
+
+        function minimizeProfileWidget() {
+            const widget = document.getElementById('profileWidget');
+            widget.style.display = 'none';
+            
+            const capsule = document.getElementById('profileCapsule');
+            capsule.style.display = 'flex';
+            
+            const nameText = currentUser ? currentUser.name : 'Профиль';
+            document.getElementById('profileCapsuleName').textContent = nameText;
+            
+            const safeAvatar = window.normalizeAvatar(currentUser.avatar, currentUser.name);
+            const capAvatar = document.getElementById('profileCapsuleAvatar');
+            if (window.isAvatarUrl(safeAvatar)) {
+                capAvatar.style.backgroundImage = `url('${safeAvatar}')`;
+                capAvatar.style.backgroundSize = 'cover';
+                capAvatar.style.backgroundPosition = 'center';
+                capAvatar.textContent = '';
+            } else {
+                capAvatar.style.backgroundImage = '';
+                capAvatar.textContent = safeAvatar || '👤';
+            }
+            
+            // Position capsule at last saved position or default
+            const saved = localStorage.getItem('profilePosition');
+            const isMobile = window.innerWidth <= 768;
+            let startPos;
+            if (saved !== null) {
+                startPos = PROFILE_CAPSULE_POSITIONS.find(p => p.id === parseInt(saved)) || PROFILE_CAPSULE_POSITIONS[2];
+            } else {
+                startPos = isMobile ? PROFILE_CAPSULE_POSITIONS[5] : PROFILE_CAPSULE_POSITIONS[2];
+            }
+            
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            let x = 0, y = 0;
+            if (startPos.centerX) x = w / 2;
+            else if (startPos.left !== undefined) x = startPos.left;
+            else if (startPos.right !== undefined) x = w - startPos.right;
+            if (startPos.centerY) y = h / 2;
+            else if (startPos.top !== undefined && startPos.top !== null) y = startPos.top;
+            else if (startPos.bottom !== undefined) y = h - startPos.bottom;
+            
+            capsule.style.left = x + 'px';
+            capsule.style.top = y + 'px';
+            capsule.style.transform = 'translate(-50%, -50%)';
+            capsule.style.right = 'auto';
+            capsule.style.bottom = 'auto';
+            
+            makeDraggable(capsule, {
+                positions: PROFILE_CAPSULE_POSITIONS,
+                findNearest: findNearestProfilePosition,
+                applyPosition: applyProfilePosition,
+                onClick: restoreProfileWidget
+            });
+        }
+
+        function restoreProfileWidget() {
+            const capsule = document.getElementById('profileCapsule');
+            capsule.style.display = 'none';
+            
+            const widget = document.getElementById('profileWidget');
+            widget.style.display = 'flex';
+            widget.style.transition = 'none';
+            
+            const saved = localStorage.getItem('profilePosition');
+            if (saved !== null) {
+                const pos = PROFILE_CAPSULE_POSITIONS.find(p => p.id === parseInt(saved));
+                if (pos) applyProfilePosition(pos);
+            }
+            
+            setTimeout(() => {
+                makeDraggable(widget, {
+                    positions: PROFILE_CAPSULE_POSITIONS,
+                    findNearest: findNearestProfilePosition,
+                    applyPosition: applyProfilePosition,
+                    onClick: null
+                });
+            }, 50);
+        }
+
+        window.openProfileModal = openProfileWidget;
+        window.closeProfileModal = closeProfileWidget;
+        window.minimizeProfileWidget = minimizeProfileWidget;
+        window.restoreProfileWidget = restoreProfileWidget;
 
         async function saveProfile() {
             if (!currentUser) return;
@@ -7967,6 +8110,8 @@ const CAPSULE_POSITIONS = [
                 
                 localStorage.setItem('currentUser', JSON.stringify(currentUser));
                 
+                // ABLY DEPRECATED: Supabase presence handles online status
+                /*
                 if (ably) {
                     try {
                         const presenceChannel = ably.channels.get('tok_global_online');
@@ -7979,6 +8124,7 @@ const CAPSULE_POSITIONS = [
                         }
                     } catch (e) {}
                 }
+                */
                 
                 if (supabasePresenceChannel) {
                     try {
@@ -9070,8 +9216,9 @@ const CAPSULE_POSITIONS = [
         window.createPublicChat = createPublicChat;
         window.joinChat = joinChat;
         window.createPrivateChat = createPrivateChat;
-        window.openProfileModal = openProfileModal;
-        window.closeProfileModal = closeProfileModal;
+        // Profile widget exports (already set above, these are aliases)
+        // window.openProfileModal = openProfileWidget;
+        // window.closeProfileModal = closeProfileWidget;
         window.saveProfile = saveProfile;
         window.openAvatarModal = openAvatarModal;
         window.closeAvatarModal = closeAvatarModal;

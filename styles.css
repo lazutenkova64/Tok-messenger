@@ -2609,3 +2609,23 @@
     display: none;
 }
 
+/* ========== PROFILE FLOATING WIDGET ========== */
+#profileWidget {
+    transition: none;
+}
+#profileWidgetHeader:active {
+    cursor: grabbing;
+}
+#profileWidget .modal-input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Profile capsule (minimized) */
+#profileCapsule {
+    transition: none;
+}
+#profileCapsule:active {
+    cursor: grabbing;
+}
+
