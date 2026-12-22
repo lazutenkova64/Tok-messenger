@@ -606,6 +606,8 @@
         let typingTimeouts = {};     // { chatId: timeoutId }
         let supabasePresenceChannel = null;
         let supabaseCallChannel = null;
+        let reactionsGlobalChannel = null;
+        let currentChatMessageIds = new Set();  // message_id текущего открытого чата для фильтра реакций
         const callSignalChannels = {};   // { peerId: channel }
         let ablyUserChannel = null;
         let currentUser = null;
@@ -1840,7 +1842,7 @@
                 showChatsLoading();
                 
                 const { data: userData, error: profileErr } = await safeDbCall(() =>
-                    db.from('profiles').select('*').eq('id', authData.user.id).single(), 2, 700
+                    db.from('profiles').select('id,username,avatar,bio,is_vip,is_admin,dnd,last_seen,created_at').eq('id', authData.user.id).single(), 2, 700
                 );
                 
                 if (profileErr || !userData) {
@@ -2084,17 +2086,21 @@
             });
             typingTimeouts = {};
             
-            Object.keys(reactionChannels).forEach(chatId => {
-                try { db.removeChannel(reactionChannels[chatId]); } catch (e) {}
-                delete reactionChannels[chatId];
-            });
-            reactionChannels = {};
+            // Старая логика: reactionChannels по чатам — больше не используется
+            // reactionChannels = {};
             messageReactions = {};
+            currentChatMessageIds = new Set();
             
             Object.keys(callSignalChannels).forEach(peerId => {
                 try { db.removeChannel(callSignalChannels[peerId]); } catch (e) {}
                 delete callSignalChannels[peerId];
             });
+            
+            // Глобальный канал реакций
+            if (reactionsGlobalChannel) {
+                try { db.removeChannel(reactionsGlobalChannel); } catch (e) {}
+                reactionsGlobalChannel = null;
+            }
             
             if (ably) {
                 try {
@@ -2304,7 +2310,7 @@
                 }
                 const { data, error } = await db
                     .from('messages')
-                    .select('*')
+                    .select('id,chat_id,sender_id,text,created_at,read_at,is_admin,edited,reply_to,forwarded_from')
                     .eq('chat_id', chatId)
                     .order('created_at', { ascending: false })
                     .limit(30);
@@ -2619,6 +2625,17 @@
         }
 
         // ========== SUPABASE REALTIME ==========
+        // ПЕРЕКРЫТИЕ С ABLY: обе технологии слушают одно и то же для одного чата:
+        //  subscribeToChatChannel (Ably, tok_chat_{chatId})     vs  subscribeToSupabaseChat (Supabase, public:messages:chat_id=eq.{chatId})
+        //    Ably 'new_message'  ===  Supabase INSERT  → новое сообщение
+        //    Ably 'edit'         ===  Supabase UPDATE    → редактирование текста
+        //    Ably 'delete'       ===  Supabase DELETE    → удаление сообщения
+        //    Ably 'read_receipt' ===  Supabase UPDATE(read_at) → прочтение
+        //  subscribeToChatChannel (Ably) также слушает:
+        //    Ably 'delivery_receipt' → статус доставки (нет аналога в Supabase)
+        //    Ably 'chat_deleted'     → удаление чата (нет аналога в Supabase)
+        //  subscribeToChatChannel вызывается: joinChat(chat.id)
+        //  subscribeToSupabaseChat вызывается: joinChat(chat.id), init(), login()
         function subscribeToSupabaseChat(chatId) {
             if (!currentUser || !chatId) return;
             if (supabaseChannels[chatId]) {
@@ -2628,15 +2645,14 @@
             const channelName = `public:messages:chat_id=eq.${chatId}`;
             const ch = db.channel(channelName);
 
-            ch.on(
-                'postgres_changes',
-                {
-                    event: 'INSERT',
-                    schema: 'public',
-                    table: 'messages',
-                    filter: `chat_id=eq.${chatId}`
-                },
-                async (payload) => {
+            // Объединённый listener: INSERT + UPDATE + DELETE
+            ch.on('postgres_changes', {
+                event: '*',
+                schema: 'public',
+                table: 'messages',
+                filter: `chat_id=eq.${chatId}`
+            }, async (payload) => {
+                if (payload.eventType === 'INSERT') {
                     const newMsg = payload.new;
                     if (!newMsg) return;
                     if (newMsg.sender_id === currentUser.id) return;
@@ -2699,42 +2715,36 @@
                     updateChatsList();
                     updateUnreadCounts();
                     updateAppBadge();
-                }
-            );
 
-            // Подписка на UPDATE (редактирование сообщений + read_at)
-            ch.on('postgres_changes', {
-                event: 'UPDATE',
-                schema: 'public',
-                table: 'messages',
-                filter: `chat_id=eq.${chatId}`
-            }, (payload) => {
-                const upd = payload.new;
-                if (!upd) return;
-                if (!messages[chatId]) return;
-                const idx = messages[chatId].findIndex(m => m.id === upd.id);
-                if (idx === -1) return;
-                
-                // Редактирование текста
-                if (upd.text !== undefined) {
-                    messages[chatId][idx].text = upd.text;
-                    messages[chatId][idx].edited = upd.edited;
-                }
-                
-                // read_at — получатель прочитал сообщение
-                if (upd.read_at) {
-                    const readTime = new Date(upd.read_at).getTime();
-                    messages[chatId][idx].readAt = readTime;
-                    
-                    // Обновляем статус ТОЛЬКО для отправителя (сообщения, которые он отправил)
-                    if (messages[chatId][idx].sender === currentUser.id) {
-                        messageStatuses[upd.id] = { status: 'read', readAt: readTime };
-                        saveMessageStatuses();
+                } else if (payload.eventType === 'UPDATE') {
+                    const upd = payload.new;
+                    if (!upd) return;
+                    if (!messages[chatId]) return;
+                    const idx = messages[chatId].findIndex(m => m.id === upd.id);
+                    if (idx === -1) return;
+
+                    // Редактирование текста
+                    if (upd.text !== undefined) {
+                        messages[chatId][idx].text = upd.text;
+                        messages[chatId][idx].edited = upd.edited;
                     }
-                    
-                    if (currentChat && currentChat.id === chatId) renderMessages();
-                    updateChatsList();
+
+                    // read_at — получатель прочитал сообщение
+                    if (upd.read_at) {
+                        const readTime = new Date(upd.read_at).getTime();
+                        messages[chatId][idx].readAt = readTime;
+
+                        // Обновляем статус ТОЛЬКО для отправителя
+                        if (messages[chatId][idx].sender === currentUser.id) {
+                            messageStatuses[upd.id] = { status: 'read', readAt: readTime };
+                            saveMessageStatuses();
+                        }
+
+                        if (currentChat && currentChat.id === chatId) renderMessages();
+                        updateChatsList();
+                    }
                 }
+                // eventType === 'DELETE' — пока игнорируем
             });
 
             ch.subscribe((status) => {
@@ -2952,7 +2962,7 @@
             subscribeToSupabaseChat(chat.id);
             subscribeToTypingChannel(chat.id);
             loadReactionsForChat(chat.id);
-            subscribeToReactions(chat.id);
+            ensureReactionsGlobalChannel();
             if (typeof updateBlockUI === 'function') updateBlockUI();
             
             if (chat.is_public) {
@@ -3071,6 +3081,9 @@
 
                 renderMessages();
             })();
+            
+            // Обновляем set message_id текущего чата для фильтра реакций
+            currentChatMessageIds = new Set((messages[chat.id] || []).map(m => m.id));
             
             markAllMessagesAsRead(chat.id);
             
@@ -4910,6 +4923,51 @@
                     }
                 } catch (e) {}
             }, 20000);
+        }
+
+        // ========== ГЛОБАЛЬНЫЙ КАНАЛ РЕАКЦИЙ (один на всё приложение) ==========
+        function ensureReactionsGlobalChannel() {
+            if (reactionsGlobalChannel) return; // уже создан
+            if (!currentUser) return;
+
+            const ch = db.channel('reactions-global');
+
+            ch.on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, (payload) => {
+                const msgId = payload.new ? payload.new.message_id : (payload.old ? payload.old.message_id : null);
+                if (!msgId) return;
+                // Клиентский фильтр: реагируем только на сообщения текущего открытого чата
+                if (!currentChatMessageIds.has(msgId)) return;
+
+                if (payload.eventType === 'INSERT') {
+                    const r = payload.new;
+                    if (!messageReactions[r.message_id]) messageReactions[r.message_id] = [];
+                    if (messageReactions[r.message_id].some(x => x.id === r.id)) return;
+                    messageReactions[r.message_id].push(r);
+                    if (currentChat) updateMessageReactions(r.message_id);
+                } else if (payload.eventType === 'DELETE') {
+                    const old = payload.old;
+                    if (!old || !old.id) return;
+                    let affectedMessageId = null;
+                    Object.keys(messageReactions).forEach(msgIdKey => {
+                        const before = messageReactions[msgIdKey].length;
+                        messageReactions[msgIdKey] = (messageReactions[msgIdKey] || []).filter(x => x.id !== old.id);
+                        if (messageReactions[msgIdKey].length !== before) affectedMessageId = msgIdKey;
+                    });
+                    if (affectedMessageId && currentChat) updateMessageReactions(affectedMessageId);
+                }
+            });
+
+            ch.subscribe((status) => {
+                if (status === 'SUBSCRIBED') {
+                    console.log('[reactions-global] subscribed');
+                    reactionsGlobalChannel = ch;
+                } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                    console.warn('[reactions-global] error, retry in 3s');
+                    try { db.removeChannel(ch); } catch (e) {}
+                    reactionsGlobalChannel = null;
+                    setTimeout(() => { if (currentUser) ensureReactionsGlobalChannel(); }, 3000);
+                }
+            });
         }
 
         async function setupPresenceChannel() {

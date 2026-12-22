@@ -150,50 +150,11 @@ async function loadReactionsForChat(chatId) {
             } catch (e) { console.warn('[reactions] exception:', e); }
         }
 
+// Глобальный канал реакций теперь управляется в index.html (ensureReactionsGlobalChannel)
+// Эта функция оставлена для совместимости, но больше не создаёт каналы
 function subscribeToReactions(chatId) {
-            if (!currentUser || !chatId) return;
-            if (reactionChannels[chatId]) return;
-            
-            const ch = db.channel('reactions-global-' + Math.random().toString(36).slice(2));
-            
-            ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'reactions' }, (payload) => {
-                const r = payload.new;
-                if (!r || !r.message_id) return;
-                let foundChatId = null;
-                Object.keys(messages).forEach(cid => {
-                    if ((messages[cid] || []).some(m => m.id === r.message_id)) foundChatId = cid;
-                });
-                if (!foundChatId) return;
-                if (!messageReactions[r.message_id]) messageReactions[r.message_id] = [];
-                if (messageReactions[r.message_id].some(x => x.id === r.id)) return;
-                messageReactions[r.message_id].push(r);
-                if (currentChat && currentChat.id === foundChatId) updateMessageReactions(r.message_id);
-            });
-            
-            ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'reactions' }, (payload) => {
-                const old = payload.old;
-                if (!old || !old.id) return;
-                let affectedMessageId = null;
-                Object.keys(messageReactions).forEach(msgId => {
-                    const before = messageReactions[msgId].length;
-                    messageReactions[msgId] = (messageReactions[msgId] || []).filter(x => x.id !== old.id);
-                    if (messageReactions[msgId].length !== before) affectedMessageId = msgId;
-                });
-                if (affectedMessageId && currentChat) updateMessageReactions(affectedMessageId);
-            });
-            
-            ch.subscribe((status) => {
-                if (status === 'SUBSCRIBED') console.log('[reactions] subscribed (global)');
-                if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-                    console.warn('[reactions] error, retry in 3s');
-                    try { db.removeChannel(ch); } catch (e) {}
-                    delete reactionChannels[chatId];
-                    setTimeout(() => { if (currentUser) subscribeToReactions(chatId); }, 3000);
-                }
-            });
-            
-            reactionChannels[chatId] = ch;
-        }
+    // Ничего не делаем — канал 'reactions-global' создаётся один раз в index.html
+}
 
 function updateMessageReactions(messageId) {
             if (!currentChat) return;
@@ -584,7 +545,7 @@ async function loadChatsPreviews() {
         if (!messages[chat.id]) messages[chat.id] = [];
         if (messages[chat.id].length > 0) continue;
         try {
-            const { data, error } = await db.from('messages').select('*')
+            const { data, error } = await db.from('messages').select('id,chat_id,sender_id,text,created_at,read_at,is_admin,edited,reply_to,forwarded_from')
                 .eq('chat_id', chat.id).order('created_at', { ascending: false }).limit(1);
             if (error || !data || !data[0]) continue;
             const msg = data[0];
