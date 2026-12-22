@@ -3931,10 +3931,10 @@
         // ========== УДАЛЕНИЕ СООБЩЕНИЙ ==========
         
         /**
-         * Открыть модальное окно удаления сообщения.
+         * Показать подменю удаления внутри контекстного меню.
          * @param {number|string} messageId - ID сообщения
          */
-        function openDeleteMessageModal(messageId) {
+        function showDeleteSubmenu(messageId) {
             if (!currentChat || !currentUser || !messageId) return;
             
             const msg = messages[currentChat.id]?.find(m => m.id === messageId);
@@ -3948,30 +3948,21 @@
             
             pendingDeleteMessageId = messageId;
             
-            const preview = document.getElementById('deleteMsgPreview');
-            const senderEl = document.getElementById('deleteMsgSender');
-            const timeEl = document.getElementById('deleteMsgTime');
-            
-            if (preview) {
-                if (msg.text) preview.textContent = msg.text.substring(0, 100);
-                else if (msg.image) preview.textContent = '📷 Изображение';
-                else if (msg.audio) preview.textContent = '🎤 Голосовое сообщение';
-                else preview.textContent = 'Сообщение';
-            }
-            if (senderEl) senderEl.textContent = msg.sender === currentUser.id ? 'Вы' : (msg.senderName || 'Пользователь');
-            if (timeEl) timeEl.textContent = msg.time || '';
-            
-            const modal = document.getElementById('deleteMessageModal');
-            if (modal) modal.classList.add('active');
+            // Скрываем основное меню, показываем подменю
+            const mainMenu = document.getElementById('ctxMainMenu');
+            const deleteMenu = document.getElementById('ctxDeleteMenu');
+            if (mainMenu) mainMenu.style.display = 'none';
+            if (deleteMenu) deleteMenu.style.display = 'block';
         }
         
         /**
-         * Закрыть модальное окно удаления
+         * Скрыть подменю удаления, показать основное меню
          */
-        function closeDeleteMessageModal() {
-            const modal = document.getElementById('deleteMessageModal');
-            if (modal) modal.classList.remove('active');
-            pendingDeleteMessageId = null;
+        function hideDeleteSubmenu() {
+            const mainMenu = document.getElementById('ctxMainMenu');
+            const deleteMenu = document.getElementById('ctxDeleteMenu');
+            if (mainMenu) mainMenu.style.display = 'block';
+            if (deleteMenu) deleteMenu.style.display = 'none';
         }
         
         /**
@@ -3980,7 +3971,7 @@
          */
         async function deleteMessageSelf() {
             const messageId = pendingDeleteMessageId;
-            closeDeleteMessageModal();
+            closeContextMenu();
             if (!messageId || !currentChat || !currentUser) return;
             
             // Добавляем в per-user список удалённых
@@ -4009,7 +4000,7 @@
          */
         async function deleteMessageBoth() {
             const messageId = pendingDeleteMessageId;
-            closeDeleteMessageModal();
+            closeContextMenu();
             if (!messageId || !currentChat || !currentUser) return;
             
             const msg = messages[currentChat.id]?.find(m => m.id === messageId);
@@ -4066,12 +4057,12 @@
         
         /**
          * Удалить сообщение (legacy-функция для обратной совместимости).
-         * Теперь открывает модальное окно.
+         * Теперь открывает подменю удаления.
          */
         function deleteMessage(messageId, event) {
             if (event) { event.stopPropagation(); event.preventDefault(); }
             if (!messageId) return;
-            openDeleteMessageModal(messageId);
+            showDeleteSubmenu(messageId);
         }
 
         function editMessage(messageId, event) {
@@ -4128,6 +4119,9 @@
             if (!msg) return;
             contextMenuMessageId = messageId;
             
+            // Сбрасываем на основное меню
+            hideDeleteSubmenu();
+            
             const isMine = msg.sender === currentUser.id;
             const editBtn = document.getElementById('ctxEditBtn');
             const deleteBtn = document.getElementById('ctxDeleteBtn');
@@ -4169,10 +4163,36 @@
 
         function ctxAction(action, extra) {
             const messageId = contextMenuMessageId;
+            const msg = messages[currentChat.id]?.find(m => m.id === messageId);
+            if (!msg && action !== 'deleteBack') return;
+            
+            if (action === 'deleteBack') {
+                // Кнопка "Назад" — возвращаем основное меню
+                hideDeleteSubmenu();
+                return;
+            }
+            
+            if (action === 'delete') {
+                // Показать подменю удаления
+                showDeleteSubmenu(messageId);
+                return;
+            }
+            
+            if (action === 'deleteSelf') {
+                // Удалить у себя
+                deleteMessageSelf();
+                return;
+            }
+            
+            if (action === 'deleteBoth') {
+                // Удалить у всех
+                deleteMessageBoth();
+                return;
+            }
+            
+            // Для остальных действий — закрываем меню
             closeContextMenu();
             if (!messageId) return;
-            const msg = messages[currentChat.id]?.find(m => m.id === messageId);
-            if (!msg) return;
             
             if (action === 'reply') {
                 setReplyTo(messageId);
@@ -4186,8 +4206,6 @@
                 }
             } else if (action === 'edit') {
                 editMessage(messageId);
-            } else if (action === 'delete') {
-                openDeleteMessageModal(messageId);
             } else if (action === 'forward') {
                 openForwardModal(messageId);
             } else if (action === 'reaction') {
@@ -9413,8 +9431,8 @@ const CAPSULE_POSITIONS = [
         window.toggleAudio = toggleAudio;
         window.seekAudio = seekAudio;
         window.deleteMessage = deleteMessage;
-        window.openDeleteMessageModal = openDeleteMessageModal;
-        window.closeDeleteMessageModal = closeDeleteMessageModal;
+        window.showDeleteSubmenu = showDeleteSubmenu;
+        window.hideDeleteSubmenu = hideDeleteSubmenu;
         window.deleteMessageSelf = deleteMessageSelf;
         window.deleteMessageBoth = deleteMessageBoth;
         window.editMessage = editMessage;
@@ -9534,47 +9552,42 @@ const CAPSULE_POSITIONS = [
 
     </script>
 
-    <!-- ========== МОДАЛЬНОЕ ОКНО УДАЛЕНИЯ СООБЩЕНИЯ ========== -->
-    <div class="modal" id="deleteMessageModal" onclick="if(event.target===this)closeDeleteMessageModal()">
-        <div class="modal-content" style="max-width:380px;">
-            <button class="close-btn" onclick="closeDeleteMessageModal()">×</button>
-            <h2>Удалить сообщение</h2>
-            <div class="delete-message-info" id="deleteMsgInfo">
-                <div class="msg-preview" id="deleteMsgPreview"></div>
-                <div class="msg-meta">
-                    <span id="deleteMsgSender"></span>
-                    <span>·</span>
-                    <span id="deleteMsgTime"></span>
-                </div>
-            </div>
-            <div class="delete-modal-actions">
-                <button class="modal-btn danger" onclick="deleteMessageBoth()">🗑️ Удалить у всех</button>
-                <button class="modal-btn" style="background:var(--accent-orange);" onclick="deleteMessageSelf()">👁️ Удалить у себя</button>
-                <button class="modal-btn secondary" onclick="closeDeleteMessageModal()">Отмена</button>
-            </div>
-        </div>
-    </div>
-
     <div id="contextMenu" style="display:none; position:fixed; background: var(--bg-tertiary); border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); padding: 6px; z-index: 5000; min-width: 200px; border: 1px solid var(--border-color);">
-        <div id="contextMenuReactions" style="display:flex; gap:4px; padding: 6px 8px; border-bottom: 1px solid var(--border-light); margin-bottom: 4px;"></div>
-        <button class="ctx-btn" onclick="ctxAction('reply')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
-            <span style="font-size:18px;">↩️</span> Ответить
-        </button>
-        <button class="ctx-btn" onclick="ctxAction('copy')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
-            <span style="font-size:18px;">📋</span> Копировать текст
-        </button>
-        <button class="ctx-btn" id="ctxDownloadBtn" onclick="ctxAction('download')" style="display:none; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
-            <span style="font-size:18px;">⬇️</span> Скачать
-        </button>
-        <button class="ctx-btn" onclick="ctxAction('forward')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
-            <span style="font-size:18px;">↗️</span> Переслать
-        </button>
-        <button class="ctx-btn" onclick="ctxAction('edit')" id="ctxEditBtn" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
-            <span style="font-size:18px;">✏️</span> Редактировать
-        </button>
-        <button class="ctx-btn" onclick="ctxAction('delete')" id="ctxDeleteBtn" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color: #ff3b30; font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
-            <span style="font-size:18px;">🗑️</span> Удалить
-        </button>
+        <!-- Основное меню -->
+        <div id="ctxMainMenu">
+            <div id="contextMenuReactions" style="display:flex; gap:4px; padding: 6px 8px; border-bottom: 1px solid var(--border-light); margin-bottom: 4px;"></div>
+            <button class="ctx-btn" onclick="ctxAction('reply')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
+                <span style="font-size:18px;">↩️</span> Ответить
+            </button>
+            <button class="ctx-btn" onclick="ctxAction('copy')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
+                <span style="font-size:18px;">📋</span> Копировать текст
+            </button>
+            <button class="ctx-btn" id="ctxDownloadBtn" onclick="ctxAction('download')" style="display:none; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
+                <span style="font-size:18px;">⬇️</span> Скачать
+            </button>
+            <button class="ctx-btn" onclick="ctxAction('forward')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
+                <span style="font-size:18px;">↗️</span> Переслать
+            </button>
+            <button class="ctx-btn" onclick="ctxAction('edit')" id="ctxEditBtn" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
+                <span style="font-size:18px;">✏️</span> Редактировать
+            </button>
+            <button class="ctx-btn" onclick="ctxAction('delete')" id="ctxDeleteBtn" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color: #ff3b30; font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
+                <span style="font-size:18px;">🗑️</span> Удалить
+            </button>
+        </div>
+        
+        <!-- Подменю удаления -->
+        <div id="ctxDeleteMenu" style="display:none;">
+            <button class="ctx-btn" onclick="ctxAction('deleteBack')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px; margin-bottom:4px;">
+                <span style="font-size:18px;">←</span> Назад
+            </button>
+            <button class="ctx-btn" onclick="ctxAction('deleteSelf')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px; margin-bottom:4px;">
+                <span style="font-size:18px;">👁️</span> Удалить у себя
+            </button>
+            <button class="ctx-btn" onclick="ctxAction('deleteBoth')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color: #ff3b30; font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
+                <span style="font-size:18px;">🗑️</span> Удалить у всех
+            </button>
+        </div>
     </div>
 
     <div class="modal" id="forwardModal" onclick="if (event.target === this) closeForwardModal();">
