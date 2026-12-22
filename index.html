@@ -5924,55 +5924,77 @@
             if (!currentUser) return;
             
             const nameSpan = document.getElementById('profileName');
-            nameSpan.innerHTML = '';
-            
-            const nameText = document.createTextNode(currentUser.name + ' ');
-            nameSpan.appendChild(nameText);
-            
-            if (currentUser.is_vip) {
-                const badge = document.createElement('span');
-                badge.className = 'vip-badge';
-                badge.textContent = '👑 VIP';
-                nameSpan.appendChild(badge);
-            }
-            if (currentUser.is_admin) {
-                const badge = document.createElement('span');
-                badge.className = 'admin-badge';
-                badge.textContent = '⚡ Админ';
-                nameSpan.appendChild(badge);
+            if (nameSpan) {
+                nameSpan.innerHTML = '';
+                const nameText = document.createTextNode(currentUser.name + ' ');
+                nameSpan.appendChild(nameText);
+                if (currentUser.is_vip) {
+                    const badge = document.createElement('span');
+                    badge.className = 'vip-badge';
+                    badge.textContent = '👑 VIP';
+                    nameSpan.appendChild(badge);
+                }
+                if (currentUser.is_admin) {
+                    const badge = document.createElement('span');
+                    badge.className = 'admin-badge';
+                    badge.textContent = '⚡ Админ';
+                    nameSpan.appendChild(badge);
+                }
             }
             
             const statusDisplay = document.getElementById('profileStatusDisplay');
-            if (currentUser.dnd) {
-                statusDisplay.innerHTML = '<span class="dnd-indicator"></span> Не беспокоить';
-            } else {
-                statusDisplay.innerHTML = '<span class="online-indicator"></span> в сети';
+            if (statusDisplay) {
+                if (currentUser.dnd) {
+                    statusDisplay.innerHTML = '<span class="dnd-indicator"></span> Не беспокоить';
+                } else {
+                    statusDisplay.innerHTML = '<span class="online-indicator"></span> в сети';
+                }
             }
             
             const avatarElement = document.getElementById('profileAvatar');
             const avatarLarge = document.getElementById('profileAvatarLarge');
+            const avatarWidget = document.getElementById('profileWidgetAvatar');
             const safeAvatar = window.normalizeAvatar(currentUser.avatar, currentUser.name);
             const avatarIsUrl = window.isAvatarUrl(safeAvatar);
             
-            if (avatarIsUrl) {
-                avatarElement.style.backgroundImage = `url('${safeAvatar}')`;
-                avatarElement.style.backgroundSize = 'cover';
-                avatarElement.style.backgroundPosition = 'center';
-                avatarElement.textContent = '';
-                
-                avatarLarge.style.backgroundImage = `url('${safeAvatar}')`;
-                avatarLarge.style.backgroundSize = 'cover';
-                avatarLarge.style.backgroundPosition = 'center';
-                avatarLarge.textContent = '';
-            } else {
-                avatarElement.style.backgroundImage = '';
-                avatarElement.textContent = safeAvatar || '👤';
-                avatarLarge.style.backgroundImage = '';
-                avatarLarge.textContent = safeAvatar || '👤';
+            if (avatarElement) {
+                if (avatarIsUrl) {
+                    avatarElement.style.backgroundImage = `url('${safeAvatar}')`;
+                    avatarElement.style.backgroundSize = 'cover';
+                    avatarElement.style.backgroundPosition = 'center';
+                    avatarElement.textContent = '';
+                } else {
+                    avatarElement.style.backgroundImage = '';
+                    avatarElement.textContent = safeAvatar || '👤';
+                }
+            }
+            if (avatarLarge) {
+                if (avatarIsUrl) {
+                    avatarLarge.style.backgroundImage = `url('${safeAvatar}')`;
+                    avatarLarge.style.backgroundSize = 'cover';
+                    avatarLarge.style.backgroundPosition = 'center';
+                    avatarLarge.textContent = '';
+                } else {
+                    avatarLarge.style.backgroundImage = '';
+                    avatarLarge.textContent = safeAvatar || '👤';
+                }
+            }
+            if (avatarWidget) {
+                if (avatarIsUrl) {
+                    avatarWidget.style.backgroundImage = `url('${safeAvatar}')`;
+                    avatarWidget.style.backgroundSize = 'cover';
+                    avatarWidget.style.backgroundPosition = 'center';
+                    avatarWidget.textContent = '';
+                } else {
+                    avatarWidget.style.backgroundImage = '';
+                    avatarWidget.textContent = safeAvatar || '👤';
+                }
             }
             
-            document.getElementById('profileBioInput').value = currentUser.bio || '';
-            document.getElementById('profileDNDCheckbox').checked = currentUser.dnd || false;
+            const bioInput = document.getElementById('profileBioInput');
+            if (bioInput) bioInput.value = currentUser.bio || '';
+            const dndCheckbox = document.getElementById('profileDNDCheckbox');
+            if (dndCheckbox) dndCheckbox.checked = currentUser.dnd || false;
         }
 
         // ========== АУДИО ==========
