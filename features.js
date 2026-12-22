@@ -583,7 +583,7 @@ async function checkLoadOlder() {
     loader.textContent = 'Загрузка...';
     olderScrollBox.insertBefore(loader, olderScrollBox.firstChild);
     try {
-        const { data, error } = await db.from('messages').select('*')
+        const { data, error } = await db.from('messages').select('id,chat_id,sender_id,text,created_at,read_at,is_admin,edited,reply_to,forwarded_from,audio,image,duration')
             .eq('chat_id', chatId)
             .lt('created_at', new Date(oldestTimestamp).toISOString())
             .order('created_at', { ascending: false })
