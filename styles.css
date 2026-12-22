@@ -2629,3 +2629,86 @@
     cursor: grabbing;
 }
 
+/* ========== Анимация удаления сообщения ========== */
+.message.deleting {
+    animation: messageDelete 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    pointer-events: none;
+}
+
+@keyframes messageDelete {
+    0% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+        max-height: 500px;
+        margin-bottom: 8px;
+        padding-bottom: 8px;
+    }
+    50% {
+        opacity: 0.3;
+        transform: scale(0.95) translateY(-4px);
+        max-height: 250px;
+    }
+    100% {
+        opacity: 0;
+        transform: scale(0.9) translateY(-8px);
+        max-height: 0;
+        margin-bottom: 0;
+        padding-bottom: 0;
+    }
+}
+
+/* ========== Модальное окно удаления сообщения ========== */
+#deleteMessageModal {
+    z-index: 3000;
+}
+
+#deleteMessageModal .delete-modal-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+#deleteMessageModal .modal-btn.danger {
+    background-color: var(--accent-red);
+    box-shadow: 0 2px 8px rgba(255, 69, 58, 0.3);
+}
+
+#deleteMessageModal .modal-btn.danger:active {
+    background-color: #e0352f;
+}
+
+#deleteMessageModal .delete-message-info {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+}
+
+#deleteMessageModal .delete-message-info .msg-preview {
+    font-size: 14px;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-bottom: 4px;
+}
+
+#deleteMessageModal .delete-message-info .msg-meta {
+    font-size: 12px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#deleteMessageModal .modal-btn.secondary {
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+}
+
+#deleteMessageModal .modal-btn.secondary:active {
+    background: rgba(255, 255, 255, 0.14);
+}
+

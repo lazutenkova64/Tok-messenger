@@ -627,6 +627,7 @@
         let messages = {};
         let editingMessage = null;
         let contextMenuMessageId = null;
+        let pendingDeleteMessageId = null;  // ID сообщения для удаления (через модальное окно)
         let unreadCounts = {};
         let currentTab = 'chats';
         let messageToEdit = null;
@@ -1594,6 +1595,22 @@
                 const saved = localStorage.getItem('deletedMessages');
                 if (saved) deletedMessages = JSON.parse(saved);
             } catch (e) {}
+        }
+
+        /**
+         * Проверить, удалено ли сообщение у текущего пользователя (soft-delete).
+         */
+        function isMessageDeletedForSelf(chatId, messageId) {
+            if (!currentUser) return false;
+            try {
+                const saved = localStorage.getItem(`deletedSelf_${currentUser.id}`);
+                if (!saved) return false;
+                const selfDeleted = JSON.parse(saved);
+                const chatDeleted = selfDeleted[chatId];
+                return chatDeleted && Array.isArray(chatDeleted) && chatDeleted.includes(messageId);
+            } catch (e) {
+                return false;
+            }
         }
 
         function loadPendingMessages() {
@@ -2689,8 +2706,30 @@
                         if (currentChat && currentChat.id === chatId) renderMessages();
                         updateChatsList();
                     }
+                } else if (payload.eventType === 'DELETE') {
+                    const deleted = payload.old;
+                    if (!deleted) return;
+                    
+                    // Удаляем сообщение у всех получателей realtime
+                    if (messages[chatId]) {
+                        const msgIdx = messages[chatId].findIndex(m => m.id === deleted.id);
+                        if (msgIdx !== -1) {
+                            const removedMsg = messages[chatId].splice(msgIdx, 1)[0];
+                            
+                            // Анимируем удаление только если это текущий чат
+                            if (currentChat && currentChat.id === chatId) {
+                                animateAndRemoveMessage(deleted.id);
+                            }
+                        }
+                    }
+                    
+                    // Обновляем UI если текущий чат
+                    if (currentChat && currentChat.id === chatId) {
+                        renderMessages();
+                    }
+                    
+                    updateChatsList();
                 }
-                // eventType === 'DELETE' — пока игнорируем
             });
 
             ch.subscribe((status) => {
@@ -3889,41 +3928,150 @@
             });
         }
 
-        function deleteMessage(messageId, event) {
-            if (event) { event.stopPropagation(); event.preventDefault(); }
-            if (!currentChat) return;
+        // ========== УДАЛЕНИЕ СООБЩЕНИЙ ==========
+        
+        /**
+         * Открыть модальное окно удаления сообщения.
+         * @param {number|string} messageId - ID сообщения
+         */
+        function openDeleteMessageModal(messageId) {
+            if (!currentChat || !currentUser || !messageId) return;
             
             const msg = messages[currentChat.id]?.find(m => m.id === messageId);
             if (!msg) return;
             
-            if (!currentUser.is_admin && msg.sender != currentUser.id) {
-                alert('Вы можете удалять только свои сообщения');
+            // Проверка прав
+            if (!currentUser.is_admin && msg.sender !== currentUser.id) {
+                showToast('Вы можете удалять только свои сообщения');
                 return;
             }
             
-            if (!confirm('Удалить сообщение?')) return;
+            pendingDeleteMessageId = messageId;
             
-            if (!deletedMessages[currentChat.id]) deletedMessages[currentChat.id] = [];
-            if (!deletedMessages[currentChat.id].includes(messageId)) {
-                deletedMessages[currentChat.id].push(messageId);
+            const preview = document.getElementById('deleteMsgPreview');
+            const senderEl = document.getElementById('deleteMsgSender');
+            const timeEl = document.getElementById('deleteMsgTime');
+            
+            if (preview) {
+                if (msg.text) preview.textContent = msg.text.substring(0, 100);
+                else if (msg.image) preview.textContent = '📷 Изображение';
+                else if (msg.audio) preview.textContent = '🎤 Голосовое сообщение';
+                else preview.textContent = 'Сообщение';
+            }
+            if (senderEl) senderEl.textContent = msg.sender === currentUser.id ? 'Вы' : (msg.senderName || 'Пользователь');
+            if (timeEl) timeEl.textContent = msg.time || '';
+            
+            const modal = document.getElementById('deleteMessageModal');
+            if (modal) modal.classList.add('active');
+        }
+        
+        /**
+         * Закрыть модальное окно удаления
+         */
+        function closeDeleteMessageModal() {
+            const modal = document.getElementById('deleteMessageModal');
+            if (modal) modal.classList.remove('active');
+            pendingDeleteMessageId = null;
+        }
+        
+        /**
+         * Удалить сообщение ТОЛЬКО у текущего пользователя (soft-delete).
+         * Сообщение остаётся у собеседника.
+         */
+        async function deleteMessageSelf() {
+            const messageId = pendingDeleteMessageId;
+            closeDeleteMessageModal();
+            if (!messageId || !currentChat || !currentUser) return;
+            
+            // Добавляем в per-user список удалённых
+            const storageKey = `deletedSelf_${currentUser.id}`;
+            let selfDeleted = {};
+            try {
+                const saved = localStorage.getItem(storageKey);
+                if (saved) selfDeleted = JSON.parse(saved);
+            } catch (e) {}
+            
+            if (!selfDeleted[currentChat.id]) selfDeleted[currentChat.id] = [];
+            if (!selfDeleted[currentChat.id].includes(messageId)) {
+                selfDeleted[currentChat.id].push(messageId);
+                localStorage.setItem(storageKey, JSON.stringify(selfDeleted));
+            }
+            
+            // Анимируем и удаляем из UI
+            animateAndRemoveMessage(messageId);
+            
+            updateChatsList();
+        }
+        
+        /**
+         * Удалить сообщение у ВСЕХ (hard-delete через БД).
+         * Триггерит realtime DELETE событие.
+         */
+        async function deleteMessageBoth() {
+            const messageId = pendingDeleteMessageId;
+            closeDeleteMessageModal();
+            if (!messageId || !currentChat || !currentUser) return;
+            
+            const msg = messages[currentChat.id]?.find(m => m.id === messageId);
+            if (!msg) return;
+            
+            // Анимируем удаление
+            animateAndRemoveMessage(messageId);
+            
+            // Удаляем из БД — это триггерит realtime DELETE для всех
+            try {
+                const { error } = await db.from('messages').delete().eq('id', messageId);
+                if (error) {
+                    console.error('[deleteBoth] DB error:', error);
+                    showToast('Ошибка удаления');
+                    // Откат — возвращаем сообщение
+                    loadChatHistory(currentChat.id);
+                }
+            } catch (e) {
+                console.error('[deleteBoth] Exception:', e);
+                showToast('Ошибка удаления');
+            }
+            
+            // Очищаем старый deletedMessages для этого ID
+            if (deletedMessages[currentChat.id]) {
+                deletedMessages[currentChat.id] = deletedMessages[currentChat.id].filter(id => id !== messageId);
                 localStorage.setItem('deletedMessages', JSON.stringify(deletedMessages));
             }
             
-            messages[currentChat.id] = messages[currentChat.id].filter(m => m.id !== messageId);
-            
-            db.from('messages').delete().eq('id', messageId).then(({ error }) => {
-                if (error) console.error('Error deleting message from DB:', error);
-            });
-            
-            if (ably && !currentChat.is_public && currentChat.pair_key !== `${currentUser.id}_${currentUser.id}`) {
-                const chatChannel = ably.channels.get(`tok_chat_${currentChat.id}`);
-                chatChannel.publish('delete', { messageId, senderId: currentUser.id }).catch(() => {});
-            }
-            
-            hideMessageActions();
-            renderMessages();
             updateChatsList();
-            forceShowInput();
+        }
+        
+        /**
+         * Анимировать удаление сообщения и удалить из DOM.
+         */
+        function animateAndRemoveMessage(messageId) {
+            const msgEl = document.querySelector(`.message[data-id="${messageId}"]`);
+            if (msgEl) {
+                msgEl.classList.add('deleting');
+                // После анимации — удаляем из массива и перерендериваем
+                setTimeout(() => {
+                    if (currentChat && messages[currentChat.id]) {
+                        messages[currentChat.id] = messages[currentChat.id].filter(m => m.id !== messageId);
+                        renderMessages();
+                    }
+                }, 300);
+            } else {
+                // Если элемент уже не в DOM — просто убираем из массива
+                if (currentChat && messages[currentChat.id]) {
+                    messages[currentChat.id] = messages[currentChat.id].filter(m => m.id !== messageId);
+                    renderMessages();
+                }
+            }
+        }
+        
+        /**
+         * Удалить сообщение (legacy-функция для обратной совместимости).
+         * Теперь открывает модальное окно.
+         */
+        function deleteMessage(messageId, event) {
+            if (event) { event.stopPropagation(); event.preventDefault(); }
+            if (!messageId) return;
+            openDeleteMessageModal(messageId);
         }
 
         function editMessage(messageId, event) {
@@ -4039,7 +4187,7 @@
             } else if (action === 'edit') {
                 editMessage(messageId);
             } else if (action === 'delete') {
-                deleteMessage(messageId);
+                openDeleteMessageModal(messageId);
             } else if (action === 'forward') {
                 openForwardModal(messageId);
             } else if (action === 'reaction') {
@@ -4443,8 +4591,19 @@
                 const fragment = [];
                 let lastDayKey = null;
                 
+                // Загружаем per-user soft-delete список
+                let selfDeletedMap = {};
+                try {
+                    const saved = localStorage.getItem(`deletedSelf_${currentUser?.id}`);
+                    if (saved) selfDeletedMap = JSON.parse(saved);
+                } catch (e) {}
+                
                 messages[currentChat.id].forEach(msg => {
+                    // Старый shared deletedMessages
                     if (deletedMessages[currentChat.id] && deletedMessages[currentChat.id].includes(msg.id)) return;
+                    // Per-user soft-delete (удалено у себя)
+                    const userSelfDeleted = selfDeletedMap[currentChat.id];
+                    if (userSelfDeleted && userSelfDeleted.includes(msg.id)) return;
                     
                     const dayKey = getDayKey(msg.timestamp || Date.now());
                     if (dayKey !== lastDayKey) {
@@ -9254,6 +9413,10 @@ const CAPSULE_POSITIONS = [
         window.toggleAudio = toggleAudio;
         window.seekAudio = seekAudio;
         window.deleteMessage = deleteMessage;
+        window.openDeleteMessageModal = openDeleteMessageModal;
+        window.closeDeleteMessageModal = closeDeleteMessageModal;
+        window.deleteMessageSelf = deleteMessageSelf;
+        window.deleteMessageBoth = deleteMessageBoth;
         window.editMessage = editMessage;
         window.saveEditedMessage = saveEditedMessage;
         window.toggleEmojiPicker = toggleEmojiPicker;
@@ -9370,6 +9533,27 @@ const CAPSULE_POSITIONS = [
         
 
     </script>
+
+    <!-- ========== МОДАЛЬНОЕ ОКНО УДАЛЕНИЯ СООБЩЕНИЯ ========== -->
+    <div class="modal" id="deleteMessageModal" onclick="if(event.target===this)closeDeleteMessageModal()">
+        <div class="modal-content" style="max-width:380px;">
+            <button class="close-btn" onclick="closeDeleteMessageModal()">×</button>
+            <h2>Удалить сообщение</h2>
+            <div class="delete-message-info" id="deleteMsgInfo">
+                <div class="msg-preview" id="deleteMsgPreview"></div>
+                <div class="msg-meta">
+                    <span id="deleteMsgSender"></span>
+                    <span>·</span>
+                    <span id="deleteMsgTime"></span>
+                </div>
+            </div>
+            <div class="delete-modal-actions">
+                <button class="modal-btn danger" onclick="deleteMessageBoth()">🗑️ Удалить у всех</button>
+                <button class="modal-btn" style="background:var(--accent-orange);" onclick="deleteMessageSelf()">👁️ Удалить у себя</button>
+                <button class="modal-btn secondary" onclick="closeDeleteMessageModal()">Отмена</button>
+            </div>
+        </div>
+    </div>
 
     <div id="contextMenu" style="display:none; position:fixed; background: var(--bg-tertiary); border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); padding: 6px; z-index: 5000; min-width: 200px; border: 1px solid var(--border-color);">
         <div id="contextMenuReactions" style="display:flex; gap:4px; padding: 6px 8px; border-bottom: 1px solid var(--border-light); margin-bottom: 4px;"></div>
