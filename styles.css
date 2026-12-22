@@ -2657,3 +2657,47 @@
     }
 }
 
+/* ========== Профиль в сайдбаре ========== */
+#profileInSidebar {
+    background: transparent;
+    animation: fadeIn 0.2s ease;
+}
+
+#profileInSidebar .modal-input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+#profileInSidebar .modal-btn {
+    width: 100%;
+}
+
+#profileInSidebar > div:first-child {
+    cursor: grab;
+}
+
+#profileInSidebar > div:first-child:active {
+    cursor: grabbing;
+}
+
+/* ========== Ресайз виджета профиля ========== */
+#profileWidgetResize {
+    transition: opacity 0.2s ease;
+}
+
+#profileWidgetResize:hover {
+    opacity: 0.8;
+}
+
+#profileWidgetResize::before {
+    content: '';
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    width: 10px;
+    height: 10px;
+    border-right: 2px solid rgba(255, 255, 255, 0.4);
+    border-bottom: 2px solid rgba(255, 255, 255, 0.4);
+    border-radius: 0 0 3px 0;
+}
+

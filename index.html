@@ -102,7 +102,7 @@
     <div class="app-container" id="appContainer" style="display: none;">
         <div class="sidebar active" id="sidebar">
             <div class="sidebar-header">
-                <div class="avatar" id="profileAvatar" onclick="openProfileModal()">👤</div>
+                <div class="avatar" id="profileAvatar" onclick="openProfileInSidebar()">👤</div>
                 <div class="profile-info">
                     <div class="profile-name" id="profileName">Загрузка...</div>
                     <div class="profile-status" id="profileStatusDisplay">онлайн <span class="online-indicator"></span></div>
@@ -121,6 +121,39 @@
             </div>
 
             <div class="chats-list" id="chatsList"></div>
+
+            <!-- Profile in sidebar (replaces chats list when profile is opened in-place) -->
+            <div id="profileInSidebar" style="display:none; flex-direction:column; flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:16px 12px;">
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:16px;" onmousedown="startSidebarHeaderDrag(event)" ontouchstart="startSidebarHeaderDrag(event)">
+                <button id="profileBackBtn" onclick="event.stopPropagation(); closeProfileInSidebar()" style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.06);color:var(--accent-blue);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">←</button>
+                <span style="font-size:17px;font-weight:600;color:var(--text-primary);">Профиль</span>
+            </div>
+                <div style="text-align:center; margin-bottom:16px;">
+                    <div id="profileInSidebarAvatar" onclick="openAvatarModal()" style="width:72px;height:72px;border-radius:50%;background-color:var(--accent-blue);display:flex;align-items:center;justify-content:center;font-size:32px;color:#fff;cursor:pointer;margin:0 auto;box-shadow:0 4px 16px rgba(0,122,255,0.4);background-size:cover;background-position:center;background-repeat:no-repeat;">👤</div>
+                    <small style="color:var(--text-secondary);display:block;margin-top:6px;font-size:11px;">Нажмите для смены аватара</small>
+                </div>
+                <input type="text" class="modal-input" id="profileInSidebarNameInput" placeholder="Имя" maxlength="20" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
+                <input type="text" class="modal-input" id="profileInSidebarBioInput" placeholder="О себе" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;color:var(--text-secondary);font-size:14px;">
+                    <input type="checkbox" id="profileInSidebarDNDCheckbox">
+                    <label for="profileInSidebarDNDCheckbox">Не беспокоить</label>
+                </div>
+                <h3 style="margin:0 0 8px;color:var(--text-primary);font-size:14px;font-weight:600;">Интенсивность стекла</h3>
+                <div style="margin-bottom:16px;">
+                    <input type="range" id="profileInSidebarGlassSlider" min="0" max="100" value="40" step="1" style="width:100%;height:6px;border-radius:3px;background:linear-gradient(to right,var(--accent-blue) 0%,var(--accent-blue) 40%,rgba(255,255,255,0.1) 40%,rgba(255,255,255,0.1) 100%);appearance:none;-webkit-appearance:none;outline:none;cursor:pointer;" oninput="updateGlassIntensity(this.value)">
+                    <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--text-secondary);">
+                        <span>Минимум</span>
+                        <span id="profileInSidebarGlassValue">40%</span>
+                        <span>Максимум</span>
+                    </div>
+                </div>
+                <button class="modal-btn" onclick="saveProfileInSidebar()" style="width:100%;">Сохранить</button>
+                <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border-light);text-align:center;">
+                    <button onclick="logout()" style="background:none;border:none;color:#ff3b30;font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;transition:background 0.15s;" onmouseover="this.style.background='rgba(255,59,48,0.1)'" onmouseout="this.style.background='none'">
+                        <span style="font-size:18px;">🚪</span><span>Выйти</span>
+                    </button>
+                </div>
+            </div>
         </div>
 
         <div class="chat-area" id="chatArea" style="display: none;">
@@ -287,7 +320,11 @@
     </div>
 
     <!-- ========== PROFILE FLOATING WIDGET ========== -->
-    <div id="profileWidget" style="display:none; position:fixed; z-index:9998; width:340px; max-width:calc(100vw - 24px); max-height:calc(100vh - 80px); background:rgba(15,15,28,0.96); backdrop-filter:blur(28px); -webkit-backdrop-filter:blur(28px); border:1px solid rgba(255,255,255,0.1); border-radius:20px; box-shadow:0 16px 48px rgba(0,0,0,0.5),0 0 0 1px rgba(74,140,255,0.12); overflow:hidden; user-select:none; flex-direction:column;">
+    <div id="profileWidget" style="display:none; position:fixed; z-index:9998; width:340px; max-width:calc(100vw - 24px); max-height:calc(100vh - 80px); background:rgba(15,15,28,0.7); backdrop-filter:blur(16px) saturate(1.5); -webkit-backdrop-filter:blur(16px) saturate(1.5); border:1px solid rgba(255,255,255,0.1); border-radius:20px; box-shadow:0 16px 48px rgba(0,0,0,0.5),0 0 0 1px rgba(74,140,255,0.12); overflow:hidden; user-select:none; flex-direction:column;">
+        <!-- Resize handle (bottom-right corner) -->
+        <div id="profileWidgetResize" style="position:absolute;bottom:0;right:0;width:24px;height:24px;cursor:nwse-resize;z-index:2;display:flex;align-items:flex-end;justify-content:flex-end;padding:4px;opacity:0.4;transition:opacity 0.2s;" onmousedown="event.stopPropagation(); startProfileResize(event)" ontouchstart="startProfileResize(event)" title="Изменить размер">
+            <svg width="12" height="12" viewBox="0 0 12 12"><path d="M10 2 L10 10 L2 10" stroke="rgba(255,255,255,0.5)" fill="none" stroke-width="1.5"/><path d="M8 2 L8 8 L2 8" stroke="rgba(255,255,255,0.3)" fill="none" stroke-width="1.5"/></svg>
+        </div>
         <!-- Header / drag handle -->
         <div id="profileWidgetHeader" style="display:flex; align-items:center; justify-content:space-between; padding:14px 16px 10px; border-bottom:1px solid rgba(255,255,255,0.06); cursor:grab;">
             <span style="font-size:15px; font-weight:600; color:#fff;">Профиль</span>
@@ -8080,7 +8117,12 @@ const CAPSULE_POSITIONS = [
         }
 
         // ========== PROFILE FLOATING WIDGET ==========
+        // ========== PROFILE STATE ==========
         let profileWidgetMinimized = false;
+        let profileInSidebarMode = false; // true when profile is shown in sidebar
+        let profileIsDetached = false; // true when profile has been detached as floating widget
+        
+        // Snap positions — ТОЛЬКО для капсулы (свёрнутого профиля)
         const PROFILE_CAPSULE_POSITIONS = [
             { id: 0, top: 80,  left: 220,               name: 'tl' },
             { id: 1, top: 80,  centerX: true,           name: 'tc' },
@@ -8103,6 +8145,85 @@ const CAPSULE_POSITIONS = [
             else if (pos.top !== undefined && pos.top !== null) y = pos.top;
             else if (pos.bottom !== undefined) y = h - pos.bottom;
             return { x, y };
+        }
+
+        function findNearestProfilePosition(x, y) {
+            let nearest = 0;
+            let minDist = Infinity;
+            PROFILE_CAPSULE_POSITIONS.forEach(pos => {
+                const coords = getProfileCapsuleCoords(pos);
+                const dist = Math.hypot(x - coords.x, y - coords.y);
+                if (dist < minDist) { minDist = dist; nearest = pos.id; }
+            });
+            return nearest;
+        }
+
+        // ========== РЕСАЙЗ ВИДЖЕТА ==========
+        let profileResizeState = { active: false, startX: 0, startY: 0, startW: 0, startH: 0 };
+
+        function startProfileResize(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const widget = document.getElementById('profileWidget');
+            const rect = widget.getBoundingClientRect();
+            const touch = e.touches ? e.touches[0] : e;
+            
+            profileResizeState = {
+                active: true,
+                startX: touch.clientX,
+                startY: touch.clientY,
+                startW: rect.width,
+                startH: rect.height
+            };
+            widget.style.transition = 'none';
+            
+            document.addEventListener('mousemove', onProfileResize);
+            document.addEventListener('mouseup', stopProfileResize);
+            document.addEventListener('touchmove', onProfileResize, { passive: false });
+            document.addEventListener('touchend', stopProfileResize);
+        }
+
+        function onProfileResize(e) {
+            if (!profileResizeState.active) return;
+            e.preventDefault();
+            const touch = e.touches ? e.touches[0] : e;
+            const dx = touch.clientX - profileResizeState.startX;
+            const dy = touch.clientY - profileResizeState.startY;
+            const newW = Math.max(profileResizeState.startW * 0.5, Math.min(profileResizeState.startW * 2, profileResizeState.startW + dx));
+            const newH = Math.max(profileResizeState.startH * 0.5, Math.min(profileResizeState.startH * 2, profileResizeState.startH + dy));
+            
+            const widget = document.getElementById('profileWidget');
+            widget.style.width = newW + 'px';
+            widget.style.maxHeight = newH + 'px';
+        }
+
+        function stopProfileResize() {
+            if (!profileResizeState.active) return;
+            profileResizeState.active = false;
+            const widget = document.getElementById('profileWidget');
+            // Сохраняем размер
+            try {
+                localStorage.setItem('profileWidgetSize', JSON.stringify({
+                    w: widget.style.width,
+                    h: widget.style.maxHeight
+                }));
+            } catch (e) {}
+            document.removeEventListener('mousemove', onProfileResize);
+            document.removeEventListener('mouseup', stopProfileResize);
+            document.removeEventListener('touchmove', onProfileResize);
+            document.removeEventListener('touchend', stopProfileResize);
+        }
+
+        function loadProfileWidgetSize() {
+            try {
+                const saved = localStorage.getItem('profileWidgetSize');
+                if (saved) {
+                    const size = JSON.parse(saved);
+                    const widget = document.getElementById('profileWidget');
+                    if (size.w) widget.style.width = size.w;
+                    if (size.h) widget.style.maxHeight = size.h;
+                }
+            } catch (e) {}
         }
 
         function applyProfilePosition(pos) {
@@ -8141,8 +8262,86 @@ const CAPSULE_POSITIONS = [
             return nearest;
         }
 
+        // ========== makeDraggableFree - свободное перетаскивание БЕЗ snap (открытый виджет) ==========
+        function makeDraggableFree(el) {
+            let isDragging = false;
+            let startX = 0, startY = 0;
+            let currentX = 0, currentY = 0;
+            let hasMoved = false;
+            
+            const startDrag = (clientX, clientY) => {
+                isDragging = true;
+                hasMoved = false;
+                startX = clientX;
+                startY = clientY;
+                const rect = el.getBoundingClientRect();
+                currentX = rect.left;
+                currentY = rect.top;
+                el.style.transition = 'none';
+                el.style.cursor = 'grabbing';
+            };
+            
+            const moveDrag = (clientX, clientY) => {
+                if (!isDragging) return;
+                const dx = clientX - startX;
+                const dy = clientY - startY;
+                if (Math.abs(dx) > 5 || Math.abs(dy) > 5) hasMoved = true;
+                
+                let newX = currentX + dx;
+                let newY = currentY + dy;
+                const rect = el.getBoundingClientRect();
+                const maxLeft = window.innerWidth - (rect.width || 340);
+                const maxTop = window.innerHeight - (rect.height || 500);
+                newX = Math.max(-50, Math.min(newX, window.innerWidth + 50));
+                newY = Math.max(-50, Math.min(newY, window.innerHeight + 50));
+                
+                el.style.left = newX + 'px';
+                el.style.top = newY + 'px';
+                el.style.transform = 'none';
+                el.style.right = 'auto';
+                el.style.bottom = 'auto';
+            };
+            
+            const endDrag = () => {
+                if (!isDragging) return;
+                isDragging = false;
+                el.style.cursor = 'grab';
+                try {
+                    const rect = el.getBoundingClientRect();
+                    localStorage.setItem('profilePosition', JSON.stringify({
+                        left: Math.round(rect.left),
+                        top: Math.round(rect.top)
+                    }));
+                } catch (e) {}
+            };
+            
+            el.addEventListener('mousedown', (e) => {
+                if (e.target.tagName === 'BUTTON') return;
+                e.preventDefault();
+                startDrag(e.clientX, e.clientY);
+            });
+            document.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+            document.addEventListener('mouseup', endDrag);
+            
+            el.addEventListener('touchstart', (e) => {
+                if (e.target.tagName === 'BUTTON') return;
+                const touch = e.touches[0];
+                startDrag(touch.clientX, touch.clientY);
+            }, { passive: true });
+            document.addEventListener('touchmove', (e) => {
+                if (!isDragging) return;
+                const touch = e.touches[0];
+                moveDrag(touch.clientX, touch.clientY);
+            }, { passive: true });
+            document.addEventListener('touchend', endDrag);
+        }
+
+        /**
+         * Открыть профиль как FLOATING виджет (свободное перемещение, без snap).
+         */
         function openProfileWidget() {
             if (!currentUser) return;
+            
             document.getElementById('profileNameInput').value = currentUser.name;
             document.getElementById('profileBioInput').value = currentUser.bio || '';
             document.getElementById('profileDNDCheckbox').checked = currentUser.dnd || false;
@@ -8150,36 +8349,34 @@ const CAPSULE_POSITIONS = [
             const safeAvatar = window.normalizeAvatar(currentUser.avatar, currentUser.name);
             const avatarEl = document.getElementById('profileWidgetAvatar');
             if (window.isAvatarUrl(safeAvatar)) {
-                avatarEl.style.backgroundImage = `url('${safeAvatar}')`;
+                avatarEl.style.backgroundImage = 'url(' + safeAvatar + ')';
                 avatarEl.style.backgroundSize = 'cover';
                 avatarEl.style.backgroundPosition = 'center';
                 avatarEl.textContent = '';
             } else {
                 avatarEl.style.backgroundImage = '';
-                avatarEl.textContent = safeAvatar || '👤';
+                avatarEl.textContent = safeAvatar || '\ud83d\udc64';
             }
             
             const widget = document.getElementById('profileWidget');
             widget.style.display = 'flex';
             widget.style.transition = 'none';
             
-            const saved = localStorage.getItem('profilePosition');
-            const isMobile = window.innerWidth <= 768;
-            let startPos;
-            if (saved !== null) {
-                startPos = PROFILE_CAPSULE_POSITIONS.find(p => p.id === parseInt(saved)) || PROFILE_CAPSULE_POSITIONS[2];
-            } else {
-                startPos = isMobile ? PROFILE_CAPSULE_POSITIONS[5] : PROFILE_CAPSULE_POSITIONS[2];
-            }
-            applyProfilePosition(startPos);
+            loadProfileWidgetSize();
+            
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const rect = widget.getBoundingClientRect();
+            const widgetW = rect.width || 340;
+            const widgetH = rect.height || 500;
+            widget.style.left = Math.max(12, (w - widgetW) / 2) + 'px';
+            widget.style.top = Math.max(12, (h - widgetH) / 2) + 'px';
+            widget.style.transform = 'none';
+            widget.style.right = 'auto';
+            widget.style.bottom = 'auto';
             
             setTimeout(() => {
-                makeDraggable(document.getElementById('profileWidget'), {
-                    positions: PROFILE_CAPSULE_POSITIONS,
-                    findNearest: findNearestProfilePosition,
-                    applyPosition: applyProfilePosition,
-                    onClick: null // no click action for profile widget
-                });
+                makeDraggableFree(widget);
                 loadGlassIntensity();
             }, 50);
         }
@@ -8203,16 +8400,15 @@ const CAPSULE_POSITIONS = [
             const safeAvatar = window.normalizeAvatar(currentUser.avatar, currentUser.name);
             const capAvatar = document.getElementById('profileCapsuleAvatar');
             if (window.isAvatarUrl(safeAvatar)) {
-                capAvatar.style.backgroundImage = `url('${safeAvatar}')`;
+                capAvatar.style.backgroundImage = 'url(' + safeAvatar + ')';
                 capAvatar.style.backgroundSize = 'cover';
                 capAvatar.style.backgroundPosition = 'center';
                 capAvatar.textContent = '';
             } else {
                 capAvatar.style.backgroundImage = '';
-                capAvatar.textContent = safeAvatar || '👤';
+                capAvatar.textContent = safeAvatar || '\ud83d\udc64';
             }
             
-            // Position capsule at last saved position or default
             const saved = localStorage.getItem('profilePosition');
             const isMobile = window.innerWidth <= 768;
             let startPos;
@@ -8254,19 +8450,21 @@ const CAPSULE_POSITIONS = [
             widget.style.display = 'flex';
             widget.style.transition = 'none';
             
-            const saved = localStorage.getItem('profilePosition');
-            if (saved !== null) {
-                const pos = PROFILE_CAPSULE_POSITIONS.find(p => p.id === parseInt(saved));
-                if (pos) applyProfilePosition(pos);
-            }
+            loadProfileWidgetSize();
+            
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const rect = widget.getBoundingClientRect();
+            const widgetW = rect.width || 340;
+            const widgetH = rect.height || 500;
+            widget.style.left = Math.max(12, (w - widgetW) / 2) + 'px';
+            widget.style.top = Math.max(12, (h - widgetH) / 2) + 'px';
+            widget.style.transform = 'none';
+            widget.style.right = 'auto';
+            widget.style.bottom = 'auto';
             
             setTimeout(() => {
-                makeDraggable(widget, {
-                    positions: PROFILE_CAPSULE_POSITIONS,
-                    findNearest: findNearestProfilePosition,
-                    applyPosition: applyProfilePosition,
-                    onClick: null
-                });
+                makeDraggableFree(widget);
             }, 50);
         }
 
@@ -8274,6 +8472,209 @@ const CAPSULE_POSITIONS = [
         window.closeProfileModal = closeProfileWidget;
         window.minimizeProfileWidget = minimizeProfileWidget;
         window.restoreProfileWidget = restoreProfileWidget;
+        // ========== ПРОФИЛЬ В САЙДБАРЕ ==========
+        
+        /**
+         * Открыть профиль НА МЕСТЕ списка чатов (в сайдбаре).
+         * Заменяет chats-list на профиль с кнопкой "назад".
+         */
+        function openProfileInSidebar() {
+            if (!currentUser) return;
+            
+            profileInSidebarMode = true;
+            profileIsDetached = false;
+            
+            // Заполняем данные
+            document.getElementById('profileInSidebarNameInput').value = currentUser.name;
+            document.getElementById('profileInSidebarBioInput').value = currentUser.bio || '';
+            document.getElementById('profileInSidebarDNDCheckbox').checked = currentUser.dnd || false;
+            
+            const safeAvatar = window.normalizeAvatar(currentUser.avatar, currentUser.name);
+            const avatarEl = document.getElementById('profileInSidebarAvatar');
+            if (window.isAvatarUrl(safeAvatar)) {
+                avatarEl.style.backgroundImage = 'url(' + safeAvatar + ')';
+                avatarEl.style.backgroundSize = 'cover';
+                avatarEl.style.backgroundPosition = 'center';
+                avatarEl.textContent = '';
+            } else {
+                avatarEl.style.backgroundImage = '';
+                avatarEl.textContent = safeAvatar || '\ud83d\udc64';
+            }
+            
+            // Скрываем chats-list, показываем профиль
+            const chatsList = document.getElementById('chatsList');
+            const profileSidebar = document.getElementById('profileInSidebar');
+            if (chatsList) chatsList.style.display = 'none';
+            if (profileSidebar) profileSidebar.style.display = 'flex';
+            
+            // Восстанавливаем слайдер стекла
+            setTimeout(() => loadGlassIntensityInSidebar(), 50);
+        }
+        
+        /**
+         * Закрыть профиль из сайдбара — вернуть список чатов.
+         */
+        function closeProfileInSidebar() {
+            profileInSidebarMode = false;
+            
+            const chatsList = document.getElementById('chatsList');
+            const profileSidebar = document.getElementById('profileInSidebar');
+            if (chatsList) chatsList.style.display = 'block';
+            if (profileSidebar) profileSidebar.style.display = 'none';
+        }
+        
+        /**
+         * Сохранить профиль из сайдбара.
+         */
+        async function saveProfileInSidebar() {
+            if (!currentUser) return;
+            const newName = document.getElementById('profileInSidebarNameInput').value.trim();
+            const newBio = document.getElementById('profileInSidebarBioInput').value.trim();
+            const dnd = document.getElementById('profileInSidebarDNDCheckbox').checked;
+            
+            if (newName && newName !== currentUser.name) {
+                const { data: existingUsers } = await db
+                    .from('profiles')
+                    .select('username')
+                    .eq('username', newName)
+                    .neq('id', currentUser.id)
+                    .limit(1);
+                
+                if (existingUsers && existingUsers.length > 0) {
+                    showToast('Пользователь с таким именем уже существует');
+                    return;
+                }
+                currentUser.name = newName;
+            }
+            
+            currentUser.bio = newBio;
+            currentUser.dnd = dnd;
+            
+            try {
+                await db.from('profiles').update({
+                    username: currentUser.name,
+                    bio: currentUser.bio,
+                    dnd: currentUser.dnd,
+                    avatar: currentUser.avatar
+                }).eq('id', currentUser.id);
+                
+                localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                
+                if (supabasePresenceChannel) {
+                    try {
+                        const safeAvatar = getSafeAvatar(currentUser.avatar);
+                        await supabasePresenceChannel.track({
+                            name: currentUser.name,
+                            avatar: safeAvatar,
+                            bio: currentUser.bio || '',
+                            is_vip: currentUser.is_vip || false,
+                            is_admin: currentUser.is_admin || false,
+                            dnd: currentUser.dnd || false
+                        });
+                    } catch (e) {}
+                }
+                
+                updateProfileUI();
+                closeProfileInSidebar();
+                await loadAllUsers();
+            } catch (err) {
+                showToast('Ошибка при сохранении профиля');
+            }
+        }
+        
+        function loadGlassIntensityInSidebar() {
+            let v = 40;
+            try {
+                const saved = localStorage.getItem('liquidGlassIntensity');
+                if (saved !== null) v = parseInt(saved) || 0;
+            } catch (e) {}
+            
+            const slider = document.getElementById('profileInSidebarGlassSlider');
+            if (slider) {
+                slider.value = v;
+                slider.style.background = `linear-gradient(to right, var(--accent-blue) 0%, var(--accent-blue) ${v}%, rgba(255,255,255,0.1) ${v}%, rgba(255,255,255,0.1) 100%)`;
+            }
+            const label = document.getElementById('profileInSidebarGlassValue');
+            if (label) label.textContent = v + '%';
+        }
+        
+        /**
+         * Отделить профиль от сайдбара — превратить в floating-виджет.
+         * Вызывается при перетаскивании за заголовок в режиме сайдбара.
+         */
+        function detachProfileFromSidebar() {
+            if (!profileInSidebarMode || profileIsDetached) return;
+            
+            profileIsDetached = true;
+            profileInSidebarMode = false;
+            
+            // Скрываем профиль в сайдбаре
+            const profileSidebar = document.getElementById('profileInSidebar');
+            if (profileSidebar) profileSidebar.style.display = 'none';
+            
+            // Открываем floating-виджет
+            openProfileWidget();
+        }
+        
+        // ========== ОБЪЕДИНЁННЫЙ ОБРАБОТЧИК ПЕРЕТАСКИВАНИЯ ЗА ЗАГОЛОВОК ==========
+        let sidebarDragState = { active: false, startX: 0, startY: 0, moved: false };
+        
+        function startSidebarHeaderDrag(e) {
+            if (!profileInSidebarMode || profileIsDetached) return;
+            if (e.target.tagName === 'BUTTON') return;
+            
+            const touch = e.touches ? e.touches[0] : e;
+            sidebarDragState = {
+                active: true,
+                startX: touch.clientX,
+                startY: touch.clientY,
+                moved: false
+            };
+            
+            document.addEventListener('mousemove', onSidebarHeaderDrag);
+            document.addEventListener('mouseup', endSidebarHeaderDrag);
+            document.addEventListener('touchmove', onSidebarHeaderDrag, { passive: true });
+            document.addEventListener('touchend', endSidebarHeaderDrag);
+        }
+        
+        function onSidebarHeaderDrag(e) {
+            if (!sidebarDragState.active) return;
+            const touch = e.touches ? e.touches[0] : e;
+            const dx = Math.abs(touch.clientX - sidebarDragState.startX);
+            const dy = Math.abs(touch.clientY - sidebarDragState.startY);
+            if (dx > 10 || dy > 10) {
+                sidebarDragState.moved = true;
+                sidebarDragState.active = false;
+                detachProfileFromSidebar();
+            }
+        }
+        
+        function endSidebarHeaderDrag() {
+            sidebarDragState.active = false;
+            document.removeEventListener('mousemove', onSidebarHeaderDrag);
+            document.removeEventListener('mouseup', endSidebarHeaderDrag);
+            document.removeEventListener('touchmove', onSidebarHeaderDrag);
+            document.removeEventListener('touchend', endSidebarHeaderDrag);
+        }
+        
+        // Делаем заголовок профиля в сайдбаре перетаскиваемым
+        function initSidebarProfileDrag() {
+            const header = document.getElementById('profileInSidebar');
+            if (!header) return;
+            const headerEl = header.querySelector(':scope > div:first-child');
+            if (!headerEl) return;
+            headerEl.style.cursor = 'grab';
+            headerEl.addEventListener('mousedown', startSidebarHeaderDrag);
+            headerEl.addEventListener('touchstart', startSidebarHeaderDrag, { passive: true });
+        }
+
+        window.openProfileInSidebar = openProfileInSidebar;
+        window.closeProfileInSidebar = closeProfileInSidebar;
+        window.saveProfileInSidebar = saveProfileInSidebar;
+        window.detachProfileFromSidebar = detachProfileFromSidebar;
+
+
+
 
         async function saveProfile() {
             if (!currentUser) return;
@@ -8827,6 +9228,7 @@ const CAPSULE_POSITIONS = [
             
             forceShowInput();
             setupDragAndDrop();
+            initSidebarProfileDrag();
         }
 
         function setupDragAndDrop() {
