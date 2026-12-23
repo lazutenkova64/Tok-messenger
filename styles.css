@@ -2651,7 +2651,3 @@
 #profileInSidebar .modal-btn {
     width: 100%;
 }
-
-#profileInSidebar > div:first-child {
-    /* No drag cursor — profile is static in sidebar */
-}
