@@ -2609,26 +2609,6 @@
     display: none;
 }
 
-/* ========== PROFILE FLOATING WIDGET ========== */
-#profileWidget {
-    transition: none;
-}
-#profileWidgetHeader:active {
-    cursor: grabbing;
-}
-#profileWidget .modal-input {
-    width: 100%;
-    box-sizing: border-box;
-}
-
-/* Profile capsule (minimized) */
-#profileCapsule {
-    transition: none;
-}
-#profileCapsule:active {
-    cursor: grabbing;
-}
-
 /* ========== Анимация удаления сообщения ========== */
 .message.deleting {
     animation: messageDelete 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
@@ -2673,31 +2653,5 @@
 }
 
 #profileInSidebar > div:first-child {
-    cursor: grab;
+    /* No drag cursor — profile is static in sidebar */
 }
-
-#profileInSidebar > div:first-child:active {
-    cursor: grabbing;
-}
-
-/* ========== Ресайз виджета профиля ========== */
-#profileWidgetResize {
-    transition: opacity 0.2s ease;
-}
-
-#profileWidgetResize:hover {
-    opacity: 0.8;
-}
-
-#profileWidgetResize::before {
-    content: '';
-    position: absolute;
-    bottom: 2px;
-    right: 2px;
-    width: 10px;
-    height: 10px;
-    border-right: 2px solid rgba(255, 255, 255, 0.4);
-    border-bottom: 2px solid rgba(255, 255, 255, 0.4);
-    border-radius: 0 0 3px 0;
-}
-
