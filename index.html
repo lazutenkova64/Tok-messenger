@@ -9584,6 +9584,15 @@ const CAPSULE_POSITIONS = [
             if (splash) splash.classList.add('hidden');
         }, 3000);
 
+        // Move settings panel inside app-container for proper positioning
+        (function initSettingsPanel() {
+            const panel = document.getElementById('settingsPanel');
+            const appContainer = document.getElementById('appContainer');
+            if (panel && appContainer) {
+                appContainer.appendChild(panel);
+            }
+        })();
+
         // ========== SCROLL TO BOTTOM BUTTON ==========
 
         // ========== НАСТРОЙКИ ==========
@@ -9595,41 +9604,32 @@ const CAPSULE_POSITIONS = [
          */
         function openSettings() {
             console.log('[settings] openSettings called');
-            const overlay = document.getElementById('settingsOverlay');
-            if (!overlay) { console.error('[settings] settingsOverlay not found'); return; }
-            overlay.classList.add('active');
-            document.body.style.overflow = 'hidden';
+            const panel = document.getElementById('settingsPanel');
+            if (!panel) { console.error('[settings] settingsPanel not found'); return; }
+            panel.classList.add('active');
+            document.body.classList.add('settings-open');
             loadSettingsProfile();
             loadSettingsNotifications();
             loadSettingsData();
         }
 
-        /**
-         * Закрыть панель настроек
-         */
         function closeSettings(e) {
-            if (e && e.target && e.target !== e.currentTarget && !e.target.closest('.settings-close')) return;
-            const overlay = document.getElementById('settingsOverlay');
-            if (!overlay) return;
-            overlay.classList.remove('active');
-            document.body.style.overflow = '';
+            const panel = document.getElementById('settingsPanel');
+            if (!panel) return;
+            panel.classList.remove('active');
+            document.body.classList.remove('settings-open');
         }
 
-        /**
-         * Переключить раздел настроек
-         */
         function switchSettingsTab(tab) {
             currentSettingsTab = tab;
             
-            // Hide all sections
             document.querySelectorAll('.settings-section').forEach(s => s.classList.remove('active'));
-            document.querySelectorAll('.bottom-nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.settings-tab').forEach(b => b.classList.remove('active'));
             
-            // Show selected
             const section = document.getElementById('settings' + tab.charAt(0).toUpperCase() + tab.slice(1));
             if (section) section.classList.add('active');
             
-            const btn = document.querySelector('.bottom-nav-btn[data-tab="' + tab + '"]');
+            const btn = document.querySelector('.settings-tab[data-tab="' + tab + '"]');
             if (btn) btn.classList.add('active');
         }
 
@@ -9984,8 +9984,8 @@ const CAPSULE_POSITIONS = [
          * Мобильная навигация — переключение на чаты
          */
         function switchToChats() {
-            const overlay = document.getElementById('settingsOverlay');
-            if (overlay && overlay.classList.contains('active')) {
+            const panel = document.getElementById('settingsPanel');
+            if (panel && panel.classList.contains('active')) {
                 closeSettings();
             }
             const chatsBtn = document.getElementById('mobileNavChats');
@@ -10063,40 +10063,49 @@ const CAPSULE_POSITIONS = [
         </div>
     </div>
 
-    <!-- ========== ПАНЕЛЬ НАСТРОЕК ========== -->
-    <div class="settings-overlay" id="settingsOverlay" onclick="closeSettings(event)">
-        <div class="settings-panel" onclick="event.stopPropagation()">
-            <!-- Header -->
-            <div class="settings-header">
-                <button class="settings-close" onclick="closeSettings()">✕</button>
-                <span class="settings-title">Настройки</span>
-            </div>
+    <!-- ========== ПАНЕЛЬ НАСТРОЕК (ЛЕВАЯ ПАНЕЛЬ) ========== -->
+    <div class="settings-panel" id="settingsPanel">
+        <!-- Back button + header -->
+        <div class="settings-panel-header">
+            <button class="settings-back-btn" onclick="closeSettings()" title="Назад">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                    <path d="M13 4L7 10L13 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </button>
+            <span class="settings-panel-title">Настройки</span>
+            <button class="settings-close-btn" onclick="closeSettings()" title="Закрыть">
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                    <path d="M4 4L14 14M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </button>
+        </div>
 
-            <!-- Bottom nav (mobile only) -->
-            <div class="settings-bottom-nav" id="settingsBottomNav">
-                <button class="bottom-nav-btn active" data-tab="profile" onclick="switchSettingsTab('profile')">
-                    <span class="bottom-nav-icon">👤</span>
-                    <span class="bottom-nav-label">Профиль</span>
-                </button>
-                <button class="bottom-nav-btn" data-tab="notifications" onclick="switchSettingsTab('notifications')">
-                    <span class="bottom-nav-icon">🔔</span>
-                    <span class="bottom-nav-label">Уведомления</span>
-                </button>
-                <button class="bottom-nav-btn" data-tab="data" onclick="switchSettingsTab('data')">
-                    <span class="bottom-nav-icon">💾</span>
-                    <span class="bottom-nav-label">Данные</span>
-                </button>
-            </div>
+        <!-- Tab navigation (horizontal pills) -->
+        <div class="settings-tabs" id="settingsTabs">
+            <button class="settings-tab active" data-tab="profile" onclick="switchSettingsTab('profile')">
+                <span class="settings-tab-icon">👤</span>
+                <span>Профиль</span>
+            </button>
+            <button class="settings-tab" data-tab="notifications" onclick="switchSettingsTab('notifications')">
+                <span class="settings-tab-icon">🔔</span>
+                <span>Уведомления</span>
+            </button>
+            <button class="settings-tab" data-tab="data" onclick="switchSettingsTab('data')">
+                <span class="settings-tab-icon">💾</span>
+                <span>Данные</span>
+            </button>
+        </div>
+
+        <!-- Scrollable content area -->
+        <div class="settings-panel-body" id="settingsPanelBody">
 
             <!-- Profile section -->
             <div class="settings-section active" id="settingsProfile">
                 <!-- Profile card -->
                 <div class="settings-profile-card">
-                    <div class="settings-profile-avatar" id="settingsAvatar" onclick="openAvatarModal()">👤</div>
-                    <div class="settings-profile-info">
-                        <div class="settings-profile-name" id="settingsName">Загрузка...</div>
-                        <div class="settings-profile-handle" id="settingsHandle">@id</div>
-                    </div>
+                    <div class="settings-profile-avatar" onclick="openAvatarModal()">👤</div>
+                    <div class="settings-profile-name" id="settingsName">Загрузка...</div>
+                    <div class="settings-profile-handle" id="settingsHandle">@id</div>
                     <button class="settings-edit-profile-btn" onclick="openProfileInSidebar()">Изменить профиль</button>
                 </div>
 
@@ -10164,7 +10173,7 @@ const CAPSULE_POSITIONS = [
                         </label>
                     </div>
 
-                    <div id="soundOptions" style="padding: 0 16px 12px;">
+                    <div id="soundOptions" class="settings-sub-options">
                         <select class="settings-select" id="settingsSoundSelect" onchange="saveSettings(); playPreviewSound()">
                             <option value="ringtone">🔔 Ringtone</option>
                             <option value="call-accepted">📞 Call Accepted</option>
@@ -10235,7 +10244,7 @@ const CAPSULE_POSITIONS = [
                         </label>
                     </div>
                     
-                    <div id="dndScheduleOptions" style="display: flex; gap: 8px; align-items: center; padding: 0 16px 12px;">
+                    <div id="dndScheduleOptions" class="settings-sub-options">
                         <span style="font-size: 13px; color: var(--text-secondary);">С</span>
                         <input type="time" class="settings-time-input" id="settingsDNDFrom" value="23:00" onchange="saveSettings()">
                         <span style="font-size: 13px; color: var(--text-secondary);">до</span>
@@ -10304,6 +10313,7 @@ const CAPSULE_POSITIONS = [
                     <p class="settings-card-desc" style="margin-top: 8px;">Удалит локальные данные, кэш сообщений и превью. Аккаунт не затронется.</p>
                 </div>
             </div>
+
         </div>
     </div>
 
@@ -11186,145 +11196,165 @@ const CAPSULE_POSITIONS = [
     to { opacity: 1; }
 }
 
-/* ========== ПАНЕЛЬ НАСТРОЕК ========== */
-.settings-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.6);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    z-index: 9999;
-    display: none;
-    align-items: flex-end;
-    justify-content: center;
-    animation: fadeIn 0.2s ease;
-}
+/* ========== ПАНЕЛЬ НАСТРОЕК (ЛЕВАЯ ПАНЕЛЬ) ========== */
 
-.settings-overlay.active {
-    display: flex;
-}
-
+/* Main panel container - left sidebar style */
 .settings-panel {
-    width: 100%;
-    max-width: 500px;
-    max-height: 90vh;
-    background: rgba(15, 15, 25, 0.95);
-    backdrop-filter: blur(48px) saturate(1.8);
-    -webkit-backdrop-filter: blur(48px) saturate(1.8);
-    border-radius: 24px 24px 0 0;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 340px;
+    max-width: 85vw;
+    background: rgba(15, 15, 25, calc(0.35 + 0.35 * var(--glass-intensity)));
+    backdrop-filter: blur(calc(var(--glass-blur-sidebar) * var(--glass-intensity))) saturate(1.6);
+    -webkit-backdrop-filter: blur(calc(var(--glass-blur-sidebar) * var(--glass-intensity))) saturate(1.6);
+    border-right: 1px solid var(--glass-border);
+    z-index: 2000;
+    transform: translateX(-100%);
+    transition: transform 0.3s cubic-bezier(0.1, 0.9, 0.2, 1);
     display: flex;
     flex-direction: column;
+    box-shadow: none;
     overflow: hidden;
-    animation: slideUp 0.3s cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+.settings-panel.active {
+    transform: translateX(0);
+    box-shadow: 4px 0 32px rgba(0, 0, 0, 0.4);
+}
+
+@media (max-width: 768px) {
+    .settings-panel {
+        width: 100%;
+        max-width: 100vw;
+    }
 }
 
 @media (min-width: 769px) {
-    .settings-overlay {
-        align-items: center;
-    }
     .settings-panel {
-        width: 480px;
-        max-height: 80vh;
-        border-radius: 24px;
-        animation: scaleIn 0.3s cubic-bezier(0.1, 0.9, 0.2, 1);
+        position: absolute;
+        z-index: 100;
+        transform: none;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+    }
+    .settings-panel.active {
+        opacity: 1;
+        pointer-events: auto;
+    }
+    body.settings-open .sidebar {
+        display: none;
     }
 }
 
-@keyframes slideUp {
-    from { transform: translateY(100%); }
-    to { transform: translateY(0); }
-}
-
-@keyframes scaleIn {
-    from { transform: scale(0.9); opacity: 0; }
-    to { transform: scale(1); opacity: 1; }
-}
-
-/* Header */
-.settings-header {
+/* Panel header with back button */
+.settings-panel-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 16px 20px;
+    gap: 8px;
+    padding: 12px 16px;
     border-bottom: 1px solid var(--glass-border);
+    flex-shrink: 0;
+    height: var(--header-height);
+    min-height: var(--header-height);
+    background: transparent;
+}
+
+.settings-back-btn,
+.settings-close-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--glass-border);
+    color: var(--accent-blue);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
     flex-shrink: 0;
 }
 
-.settings-close {
-    background: none;
-    border: none;
-    color: var(--accent-blue);
-    font-size: 20px;
-    cursor: pointer;
-    padding: 4px 8px;
-    border-radius: 8px;
-    transition: background 0.15s;
+.settings-back-btn:hover,
+.settings-close-btn:hover {
+    background: rgba(74, 140, 255, 0.15);
+    border-color: rgba(74, 140, 255, 0.3);
 }
 
-.settings-close:hover {
-    background: rgba(74, 140, 255, 0.1);
-}
-
-.settings-title {
+.settings-panel-title {
     font-size: 18px;
     font-weight: 700;
     color: var(--text-primary);
+    flex: 1;
+    text-align: center;
+    margin: 0 4px;
 }
 
-/* Bottom nav */
-.settings-bottom-nav {
+/* Tab navigation pills */
+.settings-tabs {
     display: flex;
+    gap: 6px;
+    padding: 10px 16px;
     border-bottom: 1px solid var(--glass-border);
     flex-shrink: 0;
 }
 
-.bottom-nav-btn {
+.settings-tab {
     flex: 1;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 4px;
-    padding: 12px 8px;
-    background: none;
-    border: none;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid transparent;
+    border-radius: 12px;
     color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
     cursor: pointer;
     transition: all 0.2s;
-    border-bottom: 2px solid transparent;
 }
 
-.bottom-nav-btn.active {
-    color: var(--accent-blue);
-    border-bottom-color: var(--accent-blue);
-}
-
-.bottom-nav-btn:hover:not(.active) {
+.settings-tab:hover {
+    background: rgba(255, 255, 255, 0.08);
     color: var(--text-primary);
-    background: var(--bg-hover);
 }
 
-.bottom-nav-icon {
-    font-size: 20px;
+.settings-tab.active {
+    background: rgba(74, 140, 255, 0.15);
+    border-color: rgba(74, 140, 255, 0.3);
+    color: var(--accent-blue);
 }
 
-.bottom-nav-label {
-    font-size: 11px;
-    font-weight: 500;
+.settings-tab-icon {
+    font-size: 16px;
+}
+
+/* Panel body - scrollable content */
+.settings-panel-body {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
 }
 
 /* Sections */
 .settings-section {
     display: none;
-    flex: 1;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding: 16px;
+    flex-direction: column;
     gap: 12px;
 }
 
 .settings-section.active {
     display: flex;
-    flex-direction: column;
 }
 
 /* Profile card */
@@ -11337,15 +11367,15 @@ const CAPSULE_POSITIONS = [
 }
 
 .settings-profile-avatar {
-    width: 80px;
-    height: 80px;
+    width: 72px;
+    height: 72px;
     border-radius: 50%;
     background: var(--accent-blue);
     margin: 0 auto 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 36px;
+    font-size: 32px;
     cursor: pointer;
     box-shadow: 0 4px 16px rgba(74, 140, 255, 0.3);
     background-size: cover;
@@ -11354,7 +11384,7 @@ const CAPSULE_POSITIONS = [
 }
 
 .settings-profile-name {
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 700;
     color: var(--text-primary);
     margin-bottom: 4px;
@@ -11560,7 +11590,7 @@ const CAPSULE_POSITIONS = [
 }
 
 .toggle-slider::before {
-    content: '';
+    content: "";
     position: absolute;
     width: 22px;
     height: 22px;
@@ -11618,6 +11648,19 @@ const CAPSULE_POSITIONS = [
     color: var(--accent-red);
     margin-bottom: 8px;
     line-height: 1.3;
+}
+
+/* Sub-options (sound, DND schedule) */
+.settings-sub-options {
+    padding: 0 0 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Body scroll lock when settings open */
+body.settings-open {
+    overflow: hidden;
 }
 
 /* Mobile bottom nav */
