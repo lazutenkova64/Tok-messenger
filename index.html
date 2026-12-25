@@ -107,6 +107,7 @@
                     <div class="profile-name" id="profileName">Загрузка...</div>
                     <div class="profile-status" id="profileStatusDisplay">онлайн <span class="online-indicator"></span></div>
                 </div>
+                <button class="settings-btn" id="settingsBtn" onclick="openSettings()" title="Настройки">⚙️</button>
             </div>
 
             <div class="tabs">
@@ -133,6 +134,10 @@
                     <small style="color:var(--text-secondary);display:block;margin-top:6px;font-size:11px;">Нажмите для смены аватара</small>
                 </div>
                 <input type="text" class="modal-input" id="profileInSidebarNameInput" placeholder="Имя" maxlength="20" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
+                <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">
+                    <span style="color:var(--accent-blue);font-size:15px;font-weight:500;">@</span>
+                    <input type="text" class="modal-input" id="profileInSidebarHandleInput" placeholder="ваш_id" maxlength="20" pattern="[A-Za-z0-9_.]+" style="flex:1;width:100%;box-sizing:border-box;margin-bottom:0;">
+                </div>
                 <input type="text" class="modal-input" id="profileInSidebarBioInput" placeholder="О себе" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;color:var(--text-secondary);font-size:14px;">
                     <input type="checkbox" id="profileInSidebarDNDCheckbox">
@@ -1684,6 +1689,7 @@
                         currentUser = {
                             id: userData.id,
                             name: userData.username,
+                            handle: userData.handle || '',
                             avatar: userData.avatar || '👤',
                             bio: userData.bio || '',
                             is_vip: userData.is_vip || false,
@@ -1871,6 +1877,7 @@
                 currentUser = {
                     id: userData.id,
                     name: userData.username,
+                    handle: userData.handle || '',
                     avatar: userData.avatar || '👤',
                     bio: userData.bio || '',
                     is_vip: userData.is_vip || false,
@@ -4724,7 +4731,263 @@
                                                  alt="Изображение">
                                             <div class="spoiler-overlay">
                                                 <button class="spoiler-download-btn" onclick="event.stopPropagation(); revealSpoiler('${messageId}', '${safeImage}')" title="Показать">⬇️</button>
-                                            </div>
+    </div>
+
+    <!-- ========== ПАНЕЛЬ НАСТРОЕК ========== -->
+    <div class="settings-overlay" id="settingsOverlay" onclick="closeSettings(event)">
+        <div class="settings-panel" onclick="event.stopPropagation()">
+            <!-- Header -->
+            <div class="settings-header">
+                <button class="settings-close" onclick="closeSettings()">✕</button>
+                <span class="settings-title">Настройки</span>
+            </div>
+
+            <!-- Bottom nav (mobile only) -->
+            <div class="settings-bottom-nav" id="settingsBottomNav">
+                <button class="bottom-nav-btn active" data-tab="profile" onclick="switchSettingsTab('profile')">
+                    <span class="bottom-nav-icon">👤</span>
+                    <span class="bottom-nav-label">Профиль</span>
+                </button>
+                <button class="bottom-nav-btn" data-tab="notifications" onclick="switchSettingsTab('notifications')">
+                    <span class="bottom-nav-icon">🔔</span>
+                    <span class="bottom-nav-label">Уведомления</span>
+                </button>
+                <button class="bottom-nav-btn" data-tab="data" onclick="switchSettingsTab('data')">
+                    <span class="bottom-nav-icon">💾</span>
+                    <span class="bottom-nav-label">Данные</span>
+                </button>
+            </div>
+
+            <!-- Profile section -->
+            <div class="settings-section active" id="settingsProfile">
+                <!-- Profile card -->
+                <div class="settings-profile-card">
+                    <div class="settings-profile-avatar" id="settingsAvatar" onclick="openAvatarModal()">👤</div>
+                    <div class="settings-profile-info">
+                        <div class="settings-profile-name" id="settingsName">Загрузка...</div>
+                        <div class="settings-profile-handle" id="settingsHandle">@id</div>
+                    </div>
+                    <button class="settings-edit-profile-btn" onclick="openProfileInSidebar()">Изменить профиль</button>
+                </div>
+
+                <!-- Handle change -->
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <span class="settings-card-icon">🆔</span>
+                        <span class="settings-card-title">Уникальный @ID (handle)</span>
+                    </div>
+                    <p class="settings-card-desc">Ваш уникальный идентификатор. Символы: A-Za-z0-9_.</p>
+                    <div class="settings-input-row">
+                        <span class="settings-input-prefix">@</span>
+                        <input type="text" class="settings-input" id="settingsHandleInput" placeholder="ваш_id" maxlength="20" pattern="[A-Za-z0-9_.]+" oninput="validateHandleInput()">
+                    </div>
+                    <div id="settingsHandleError" class="settings-error" style="display:none;"></div>
+                    <button class="settings-btn-primary" id="settingsSaveHandleBtn" onclick="saveHandle()" disabled>Сохранить @ID</button>
+                </div>
+
+                <!-- Security -->
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <span class="settings-card-icon">🔒</span>
+                        <span class="settings-card-title">Безопасность</span>
+                    </div>
+                    <button class="settings-list-item" onclick="openForgotPasswordModal()">
+                        <span>Сменить пароль</span>
+                        <span class="settings-list-arrow">›</span>
+                    </button>
+                </div>
+
+                <!-- About -->
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <span class="settings-card-icon">ℹ️</span>
+                        <span class="settings-card-title">О приложении</span>
+                    </div>
+                    <div class="settings-list-item">
+                        <span>Версия</span>
+                        <span class="settings-list-value">1.0.0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Notifications section -->
+            <div class="settings-section" id="settingsNotifications">
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <span class="settings-card-icon">🔔</span>
+                        <span class="settings-card-title">Уведомления</span>
+                    </div>
+                    
+                    <div class="settings-list-item settings-list-item-toggle">
+                        <span>Глобальные уведомления</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="settingsNotifGlobal" checked onchange="saveSettings()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    
+                    <div class="settings-list-item settings-list-item-toggle">
+                        <span>Звук уведомлений</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="settingsNotifSound" checked onchange="saveSettings(); toggleSoundOptions()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+
+                    <div id="soundOptions" style="padding: 0 16px 12px;">
+                        <select class="settings-select" id="settingsSoundSelect" onchange="saveSettings(); playPreviewSound()">
+                            <option value="ringtone">🔔 Ringtone</option>
+                            <option value="call-accepted">📞 Call Accepted</option>
+                            <option value="call-ended">📴 Call Ended</option>
+                        </select>
+                        <button class="settings-btn-small" onclick="playPreviewSound()">▶ Прослушать</button>
+                    </div>
+                    
+                    <div class="settings-list-item settings-list-item-toggle">
+                        <span>Вибрация</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="settingsNotifVibrate" onchange="saveSettings()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <span class="settings-card-icon">💬</span>
+                        <span class="settings-card-title">Уведомления по чатам</span>
+                    </div>
+                    
+                    <div class="settings-list-item settings-list-item-toggle">
+                        <span>Личные чаты</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="settingsNotifPersonal" checked onchange="saveSettings()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    
+                    <div class="settings-list-item settings-list-item-toggle">
+                        <span>Групповые чаты</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="settingsNotifGroups" checked onchange="saveSettings()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    
+                    <div class="settings-list-item settings-list-item-toggle">
+                        <span>Публичные чаты</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="settingsNotifPublic" onchange="saveSettings()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <span class="settings-card-icon">🌙</span>
+                        <span class="settings-card-title">Режим «Не беспокоить»</span>
+                    </div>
+                    
+                    <div class="settings-list-item settings-list-item-toggle">
+                        <span>Включить DND</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="settingsDND" onchange="saveSettings()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    
+                    <div class="settings-list-item settings-list-item-toggle">
+                        <span>По расписанию</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="settingsDNDSchedule" onchange="saveSettings(); toggleDNDSchedule()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    
+                    <div id="dndScheduleOptions" style="display:none; padding: 0 16px 12px; display: flex; gap: 8px; align-items: center;">
+                        <span style="font-size: 13px; color: var(--text-secondary);">С</span>
+                        <input type="time" class="settings-time-input" id="settingsDNDFrom" value="23:00" onchange="saveSettings()">
+                        <span style="font-size: 13px; color: var(--text-secondary);">до</span>
+                        <input type="time" class="settings-time-input" id="settingsDNDTo" value="07:00" onchange="saveSettings()">
+                    </div>
+                </div>
+
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <span class="settings-card-icon">⌨️</span>
+                        <span class="settings-card-title">Статус набора</span>
+                    </div>
+                    
+                    <div class="settings-list-item settings-list-item-toggle">
+                        <span>Показывать «печатает»</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="settingsShowTyping" checked onchange="saveSettings()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data section -->
+            <div class="settings-section" id="settingsData">
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <span class="settings-card-icon">💾</span>
+                        <span class="settings-card-title">Данные и память</span>
+                    </div>
+                    
+                    <div class="settings-list-item">
+                        <span>localStorage</span>
+                        <span class="settings-list-value" id="settingsLocalStorageSize">—</span>
+                    </div>
+                    <div class="settings-list-item">
+                        <span>IndexedDB</span>
+                        <span class="settings-list-value" id="settingsIndexedDBSize">—</span>
+                    </div>
+                    <div class="settings-list-item">
+                        <span>Всего локальных данных</span>
+                        <span class="settings-list-value" id="settingsTotalSize">—</span>
+                    </div>
+                </div>
+
+                <div class="settings-card">
+                    <div class="settings-card-header">
+                        <span class="settings-card-icon">📥</span>
+                        <span class="settings-card-title">Экспорт данных</span>
+                    </div>
+                    <button class="settings-list-item" onclick="exportUserData()">
+                        <span>Скачать мои данные (JSON)</span>
+                        <span class="settings-list-arrow">›</span>
+                    </button>
+                </div>
+
+                <div class="settings-card">
+                    <div class="settings-card-header" style="border-left-color: var(--accent-red);">
+                        <span class="settings-card-icon">🗑️</span>
+                        <span class="settings-card-title" style="color: var(--accent-red);">Очистка</span>
+                    </div>
+                    <button class="settings-list-item settings-list-item-danger" onclick="clearLocalCache()">
+                        <span>Очистить кэш</span>
+                        <span class="settings-list-arrow">›</span>
+                    </button>
+                    <p class="settings-card-desc" style="margin-top: 8px;">Удалит локальные данные, кэш сообщений и превью. Аккаунт не затронется.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== НИЖНЯЯ НАВИГАЦИЯ (мобильная) ========== -->
+    <div class="mobile-bottom-nav" id="mobileBottomNav">
+        <button class="mobile-nav-btn active" id="mobileNavChats" onclick="switchToChats()">
+            <span class="mobile-nav-icon">💬</span>
+            <span class="mobile-nav-label">Чаты</span>
+        </button>
+        <button class="mobile-nav-btn" id="mobileNavSettings" onclick="openSettings()">
+            <span class="mobile-nav-icon">⚙️</span>
+            <span class="mobile-nav-label">Настройки</span>
+        </button>
+    </div>
                                         </div>
                                     </div>
                                 `;
@@ -6109,11 +6372,16 @@
             
             const statusDisplay = document.getElementById('profileStatusDisplay');
             if (statusDisplay) {
+                let statusHTML = '';
                 if (currentUser.dnd) {
-                    statusDisplay.innerHTML = '<span class="dnd-indicator"></span> Не беспокоить';
+                    statusHTML = '<span class="dnd-indicator"></span> Не беспокоить';
                 } else {
-                    statusDisplay.innerHTML = '<span class="online-indicator"></span> в сети';
+                    statusHTML = '<span class="online-indicator"></span> в сети';
                 }
+                if (currentUser.handle) {
+                    statusHTML += '<br><span style="font-size:12px;color:var(--accent-blue);">@' + escapeHtml(currentUser.handle) + '</span>';
+                }
+                statusDisplay.innerHTML = statusHTML;
             }
             
             const avatarElement = document.getElementById('profileAvatar');
@@ -8068,6 +8336,7 @@ const CAPSULE_POSITIONS = [
             
             // Заполняем данные
             document.getElementById('profileInSidebarNameInput').value = currentUser.name;
+            document.getElementById('profileInSidebarHandleInput').value = currentUser.handle || '';
             document.getElementById('profileInSidebarBioInput').value = currentUser.bio || '';
             document.getElementById('profileInSidebarDNDCheckbox').checked = currentUser.dnd || false;
             
@@ -8111,6 +8380,7 @@ const CAPSULE_POSITIONS = [
         async function saveProfileInSidebar() {
             if (!currentUser) return;
             const newName = document.getElementById('profileInSidebarNameInput').value.trim();
+            const newHandle = document.getElementById('profileInSidebarHandleInput').value.trim();
             const newBio = document.getElementById('profileInSidebarBioInput').value.trim();
             const dnd = document.getElementById('profileInSidebarDNDCheckbox').checked;
             
@@ -8129,12 +8399,33 @@ const CAPSULE_POSITIONS = [
                 currentUser.name = newName;
             }
             
+            // Validate and check handle uniqueness
+            if (newHandle && newHandle !== currentUser.handle) {
+                if (!/^[A-Za-z0-9_.]{1,20}$/.test(newHandle)) {
+                    showToast('Handle: только буквы, цифры, _ и . (1-20 символов)');
+                    return;
+                }
+                const { data: existingHandles } = await db
+                    .from('profiles')
+                    .select('id')
+                    .eq('handle', newHandle)
+                    .neq('id', currentUser.id)
+                    .limit(1);
+                
+                if (existingHandles && existingHandles.length > 0) {
+                    showToast('Этот @ID уже занят. Выберите другой.');
+                    return;
+                }
+                currentUser.handle = newHandle;
+            }
+            
             currentUser.bio = newBio;
             currentUser.dnd = dnd;
             
             try {
                 await db.from('profiles').update({
                     username: currentUser.name,
+                    handle: currentUser.handle,
                     bio: currentUser.bio,
                     dnd: currentUser.dnd,
                     avatar: currentUser.avatar
@@ -8214,6 +8505,7 @@ const CAPSULE_POSITIONS = [
             
             // Заполняем данные
             document.getElementById('profileInSidebarNameInput').value = currentUser.name;
+            document.getElementById('profileInSidebarHandleInput').value = currentUser.handle || '';
             document.getElementById('profileInSidebarBioInput').value = currentUser.bio || '';
             document.getElementById('profileInSidebarDNDCheckbox').checked = currentUser.dnd || false;
             
@@ -8257,6 +8549,7 @@ const CAPSULE_POSITIONS = [
         async function saveProfileInSidebar() {
             if (!currentUser) return;
             const newName = document.getElementById('profileInSidebarNameInput').value.trim();
+            const newHandle = document.getElementById('profileInSidebarHandleInput').value.trim();
             const newBio = document.getElementById('profileInSidebarBioInput').value.trim();
             const dnd = document.getElementById('profileInSidebarDNDCheckbox').checked;
             
@@ -8275,12 +8568,33 @@ const CAPSULE_POSITIONS = [
                 currentUser.name = newName;
             }
             
+            // Validate and check handle uniqueness
+            if (newHandle && newHandle !== currentUser.handle) {
+                if (!/^[A-Za-z0-9_.]{1,20}$/.test(newHandle)) {
+                    showToast('Handle: только буквы, цифры, _ и . (1-20 символов)');
+                    return;
+                }
+                const { data: existingHandles } = await db
+                    .from('profiles')
+                    .select('id')
+                    .eq('handle', newHandle)
+                    .neq('id', currentUser.id)
+                    .limit(1);
+                
+                if (existingHandles && existingHandles.length > 0) {
+                    showToast('Этот @ID уже занят. Выберите другой.');
+                    return;
+                }
+                currentUser.handle = newHandle;
+            }
+            
             currentUser.bio = newBio;
             currentUser.dnd = dnd;
             
             try {
                 await db.from('profiles').update({
                     username: currentUser.name,
+                    handle: currentUser.handle,
                     bio: currentUser.bio,
                     dnd: currentUser.dnd,
                     avatar: currentUser.avatar
@@ -9527,12 +9841,429 @@ const CAPSULE_POSITIONS = [
 
         // ========== SCROLL TO BOTTOM BUTTON ==========
 
-        
+        // ========== НАСТРОЙКИ ==========
+        let currentSettingsTab = 'profile';
+        let currentHandle = '';
+
+        /**
+         * Открыть панель настроек
+         */
+        function openSettings() {
+            const overlay = document.getElementById('settingsOverlay');
+            if (!overlay) return;
+            overlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+            loadSettingsProfile();
+            loadSettingsNotifications();
+            loadSettingsData();
+        }
+
+        /**
+         * Закрыть панель настроек
+         */
+        function closeSettings(e) {
+            if (e && e.target !== e.currentTarget) return;
+            const overlay = document.getElementById('settingsOverlay');
+            if (!overlay) return;
+            overlay.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        /**
+         * Переключить раздел настроек
+         */
+        function switchSettingsTab(tab) {
+            currentSettingsTab = tab;
+            
+            // Hide all sections
+            document.querySelectorAll('.settings-section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.bottom-nav-btn').forEach(b => b.classList.remove('active'));
+            
+            // Show selected
+            const section = document.getElementById('settings' + tab.charAt(0).toUpperCase() + tab.slice(1));
+            if (section) section.classList.add('active');
+            
+            const btn = document.querySelector('.bottom-nav-btn[data-tab="' + tab + '"]');
+            if (btn) btn.classList.add('active');
+        }
+
+        /**
+         * Загрузить данные профиля в настройки
+         */
+        function loadSettingsProfile() {
+            if (!currentUser) return;
+            
+            const nameEl = document.getElementById('settingsName');
+            const handleEl = document.getElementById('settingsHandle');
+            const avatarEl = document.getElementById('settingsAvatar');
+            const handleInput = document.getElementById('settingsHandleInput');
+            
+            if (nameEl) {
+                nameEl.innerHTML = escapeHtml(currentUser.name) || 'Без имени';
+                if (currentUser.is_vip) nameEl.innerHTML += ' 👑';
+                if (currentUser.is_admin) nameEl.innerHTML += ' ⚡';
+            }
+            
+            // Get handle from currentUser or fetch from DB
+            currentHandle = currentUser.handle || '';
+            if (handleEl) handleEl.textContent = currentHandle ? '@' + currentHandle : '@id';
+            if (handleInput) handleInput.value = currentHandle;
+            
+            // Avatar
+            if (avatarEl) {
+                const safeAvatar = window.normalizeAvatar(currentUser.avatar, currentUser.name);
+                if (window.isAvatarUrl(safeAvatar)) {
+                    avatarEl.style.backgroundImage = 'url(' + safeAvatar + ')';
+                    avatarEl.style.backgroundSize = 'cover';
+                    avatarEl.textContent = '';
+                } else {
+                    avatarEl.style.backgroundImage = '';
+                    avatarEl.textContent = safeAvatar || '👤';
+                }
+            }
+        }
+
+        /**
+         * Валидация handle input
+         */
+        function validateHandleInput() {
+            const input = document.getElementById('settingsHandleInput');
+            const errorEl = document.getElementById('settingsHandleError');
+            const saveBtn = document.getElementById('settingsSaveHandleBtn');
+            
+            if (!input || !errorEl || !saveBtn) return;
+            
+            const val = input.value.trim();
+            errorEl.style.display = 'none';
+            errorEl.textContent = '';
+            
+            if (val.length === 0) {
+                saveBtn.disabled = true;
+                return;
+            }
+            
+            // Validate: 1-20 chars, A-Za-z0-9_.
+            if (!/^[A-Za-z0-9_.]{1,20}$/.test(val)) {
+                errorEl.textContent = 'Только буквы, цифры, _ и . (1-20 символов)';
+                errorEl.style.display = 'block';
+                saveBtn.disabled = true;
+                return;
+            }
+            
+            saveBtn.disabled = false;
+        }
+
+        /**
+         * Сохранить handle
+         */
+        async function saveHandle() {
+            if (!currentUser) return;
+            
+            const input = document.getElementById('settingsHandleInput');
+            const errorEl = document.getElementById('settingsHandleError');
+            const saveBtn = document.getElementById('settingsSaveHandleBtn');
+            const newHandle = input.value.trim();
+            
+            if (!newHandle) return;
+            
+            // Validate
+            if (!/^[A-Za-z0-9_.]{1,20}$/.test(newHandle)) {
+                errorEl.textContent = 'Недопустимый формат handle';
+                errorEl.style.display = 'block';
+                return;
+            }
+            
+            // Check uniqueness
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Проверка...';
+            
+            try {
+                const query = db.from('profiles').select('id').eq('handle', newHandle).neq('id', currentUser.id).maybeSingle();
+                const { data, error } = await query;
+                
+                if (error) {
+                    errorEl.textContent = 'Ошибка проверки: ' + error.message;
+                    errorEl.style.display = 'block';
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = 'Сохранить @ID';
+                    return;
+                }
+                
+                if (data && data.id) {
+                    errorEl.textContent = 'Этот @ID уже занят. Выберите другой.';
+                    errorEl.style.display = 'block';
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = 'Сохранить @ID';
+                    return;
+                }
+                
+                // Update handle
+                await db.from('profiles').update({ handle: newHandle }).eq('id', currentUser.id);
+                
+                currentUser.handle = newHandle;
+                localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                
+                // Update UI
+                const handleEl = document.getElementById('settingsHandle');
+                if (handleEl) handleEl.textContent = '@' + newHandle;
+                
+                showToast('@ID успешно обновлён: @' + newHandle);
+                
+                // Refresh profile UI
+                updateProfileUI();
+                
+            } catch (err) {
+                errorEl.textContent = 'Ошибка: ' + (err.message || 'неизвестная');
+                errorEl.style.display = 'block';
+            }
+            
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Сохранить @ID';
+        }
+
+        /**
+         * Загрузить настройки уведомлений
+         */
+        function loadSettingsNotifications() {
+            const settings = loadSettings();
+            
+            const el = (id) => document.getElementById(id);
+            
+            if (el('settingsNotifGlobal')) el('settingsNotifGlobal').checked = settings.notifications !== false;
+            if (el('settingsNotifSound')) el('settingsNotifSound').checked = settings.sound !== false;
+            if (el('settingsNotifVibrate')) el('settingsNotifVibrate').checked = settings.vibrate || false;
+            if (el('settingsNotifPersonal')) el('settingsNotifPersonal').checked = settings.notif_personal !== false;
+            if (el('settingsNotifGroups')) el('settingsNotifGroups').checked = settings.notif_groups !== false;
+            if (el('settingsNotifPublic')) el('settingsNotifPublic').checked = settings.notif_public || false;
+            if (el('settingsDND')) el('settingsDND').checked = settings.dnd || false;
+            if (el('settingsDNDSchedule')) el('settingsDNDSchedule').checked = settings.dnd_schedule || false;
+            if (el('settingsShowTyping')) el('settingsShowTyping').checked = settings.show_typing !== false;
+            
+            if (el('settingsSoundSelect')) el('settingsSoundSelect').value = settings.sound_name || 'ringtone';
+            if (el('settingsDNDFrom')) el('settingsDNDFrom').value = settings.dnd_from || '23:00';
+            if (el('settingsDNDTo')) el('settingsDNDTo').value = settings.dnd_to || '07:00';
+            
+            toggleSoundOptions();
+            toggleDNDSchedule();
+        }
+
+        /**
+         * Сохранить настройки
+         */
+        function saveSettings() {
+            const settings = {
+                notifications: document.getElementById('settingsNotifGlobal')?.checked !== false,
+                sound: document.getElementById('settingsNotifSound')?.checked !== false,
+                sound_name: document.getElementById('settingsSoundSelect')?.value || 'ringtone',
+                vibrate: document.getElementById('settingsNotifVibrate')?.checked || false,
+                notif_personal: document.getElementById('settingsNotifPersonal')?.checked !== false,
+                notif_groups: document.getElementById('settingsNotifGroups')?.checked !== false,
+                notif_public: document.getElementById('settingsNotifPublic')?.checked || false,
+                dnd: document.getElementById('settingsDND')?.checked || false,
+                dnd_schedule: document.getElementById('settingsDNDSchedule')?.checked || false,
+                dnd_from: document.getElementById('settingsDNDFrom')?.value || '23:00',
+                dnd_to: document.getElementById('settingsDNDTo')?.value || '07:00',
+                show_typing: document.getElementById('settingsShowTyping')?.checked !== false
+            };
+            
+            try {
+                localStorage.setItem('tok_settings', JSON.stringify(settings));
+            } catch (e) {}
+            
+            return settings;
+        }
+
+        /**
+         * Загрузить настройки
+         */
+        function loadSettings() {
+            try {
+                const raw = localStorage.getItem('tok_settings');
+                return raw ? JSON.parse(raw) : {
+                    notifications: true,
+                    sound: true,
+                    sound_name: 'ringtone',
+                    vibrate: false,
+                    notif_personal: true,
+                    notif_groups: true,
+                    notif_public: false,
+                    dnd: false,
+                    dnd_schedule: false,
+                    dnd_from: '23:00',
+                    dnd_to: '07:00',
+                    show_typing: true
+                };
+            } catch (e) {
+                return {};
+            }
+        }
+
+        /**
+         * Переключить опции звука
+         */
+        function toggleSoundOptions() {
+            const soundEnabled = document.getElementById('settingsNotifSound')?.checked;
+            const options = document.getElementById('soundOptions');
+            if (options) options.style.display = soundEnabled ? 'flex' : 'none';
+        }
+
+        /**
+         * Переключить расписание DND
+         */
+        function toggleDNDSchedule() {
+            const enabled = document.getElementById('settingsDNDSchedule')?.checked;
+            const options = document.getElementById('dndScheduleOptions');
+            if (options) options.style.display = enabled ? 'flex' : 'none';
+        }
+
+        /**
+         * Воспроизвести превью звука
+         */
+        function playPreviewSound() {
+            const soundName = document.getElementById('settingsSoundSelect')?.value || 'ringtone';
+            try {
+                const audio = new Audio('sounds/' + soundName + '.mp3');
+                audio.volume = 0.5;
+                audio.play().catch(() => {});
+            } catch (e) {}
+        }
+
+        /**
+         * Загрузить данные о хранилище
+         */
+        async function loadSettingsData() {
+            const el = (id) => document.getElementById(id);
+            
+            // localStorage size
+            let lsSize = 0;
+            try {
+                for (const key in localStorage) {
+                    if (localStorage.hasOwnProperty(key)) {
+                        lsSize += localStorage[key].length * 2; // UTF-16
+                    }
+                }
+            } catch (e) {}
+            
+            if (el('settingsLocalStorageSize')) el('settingsLocalStorageSize').textContent = formatBytes(lsSize);
+            
+            // IndexedDB size
+            let idbSize = 0;
+            if ('indexedDB' in window) {
+                try {
+                    const dirs = await window.indexedDB.databases();
+                    for (const db of dirs) {
+                        // We can't directly get size, but we can try to estimate
+                        idbSize += 1024 * 1024; // rough estimate per DB
+                    }
+                    if (dirs.length === 0) idbSize = 0;
+                } catch (e) {
+                    idbSize = 0;
+                }
+            }
+            
+            if (el('settingsIndexedDBSize')) el('settingsIndexedDBSize').textContent = formatBytes(idbSize);
+            if (el('settingsTotalSize')) el('settingsTotalSize').textContent = formatBytes(lsSize + idbSize);
+        }
+
+        /**
+         * Экспорт данных пользователя
+         */
+        function exportUserData() {
+            if (!currentUser) return;
+            
+            const data = {
+                profile: {
+                    id: currentUser.id,
+                    name: currentUser.name,
+                    handle: currentUser.handle || '',
+                    bio: currentUser.bio || '',
+                    avatar: currentUser.avatar || '',
+                    is_vip: currentUser.is_vip || false,
+                    is_admin: currentUser.is_admin || false,
+                    dnd: currentUser.dnd || false
+                },
+                settings: loadSettings(),
+                exported_at: new Date().toISOString()
+            };
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'tok-messenger-data-' + new Date().toISOString().slice(0, 10) + '.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        /**
+         * Очистить локальный кэш
+         */
+        function clearLocalCache() {
+            if (!confirm('Очистить кэш? Сообщения и настройки будут сброшены. Аккаунт не затронется.')) return;
+            
+            // Clear localStorage except auth
+            const keysToRemove = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && !key.startsWith('supabase.auth')) {
+                    keysToRemove.push(key);
+                }
+            }
+            keysToRemove.forEach(k => localStorage.removeItem(k));
+            
+            // Clear IndexedDB
+            if ('indexedDB' in window) {
+                const dbs = ['tok-messenger-db', 'supabase'];
+                dbs.forEach(name => {
+                    try { indexedDB.deleteDatabase(name); } catch (e) {}
+                });
+            }
+            
+            showToast('Кэш очищен');
+            setTimeout(() => location.reload(), 500);
+        }
+
+        /**
+         * Форматировать байты
+         */
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Б';
+            const k = 1024;
+            const sizes = ['Б', 'КБ', 'МБ', 'ГБ'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        /**
+         * Мобильная навигация — переключение на чаты
+         */
+        function switchToChats() {
+            const overlay = document.getElementById('settingsOverlay');
+            if (overlay && overlay.classList.contains('active')) {
+                closeSettings();
+            }
+            const chatsBtn = document.getElementById('mobileNavChats');
+            if (chatsBtn) chatsBtn.classList.add('active');
+            const settingsBtn = document.getElementById('mobileNavSettings');
+            if (settingsBtn) settingsBtn.classList.remove('active');
+        }
+
+        // Export settings functions
+        window.openSettings = openSettings;
+        window.closeSettings = closeSettings;
+        window.switchSettingsTab = switchSettingsTab;
+        window.saveHandle = saveHandle;
+        window.validateHandleInput = validateHandleInput;
+        window.saveSettings = saveSettings;
+        window.loadSettings = loadSettings;
+        window.playPreviewSound = playPreviewSound;
+        window.exportUserData = exportUserData;
+        window.clearLocalCache = clearLocalCache;
+        window.switchToChats = switchToChats;
+        window.toggleSoundOptions = toggleSoundOptions;
+        window.toggleDNDSchedule = toggleDNDSchedule;
 
         
-
-        
-
     </script>
 
     <div id="contextMenu" style="display:none; position:fixed; background: var(--bg-tertiary); border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); padding: 6px; z-index: 5000; min-width: 200px; border: 1px solid var(--border-color);">
@@ -10447,6 +11178,516 @@ const CAPSULE_POSITIONS = [
 .call-modal-new.sharing-1 .call-resize-handle,
 .call-modal-new.sharing-2 .call-resize-handle {
     display: block;
+}
+
+/* ========== ПАНЕЛЬ НАСТРОЕК ========== */
+.settings-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 9999;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    animation: fadeIn 0.2s ease;
+}
+
+.settings-overlay.active {
+    display: flex;
+}
+
+.settings-panel {
+    width: 100%;
+    max-width: 500px;
+    max-height: 90vh;
+    background: rgba(15, 15, 25, 0.95);
+    backdrop-filter: blur(48px) saturate(1.8);
+    -webkit-backdrop-filter: blur(48px) saturate(1.8);
+    border-radius: 24px 24px 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: slideUp 0.3s cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+@media (min-width: 769px) {
+    .settings-overlay {
+        align-items: center;
+    }
+    .settings-panel {
+        width: 480px;
+        max-height: 80vh;
+        border-radius: 24px;
+        animation: scaleIn 0.3s cubic-bezier(0.1, 0.9, 0.2, 1);
+    }
+}
+
+@keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+/* Header */
+.settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--glass-border);
+    flex-shrink: 0;
+}
+
+.settings-close {
+    background: none;
+    border: none;
+    color: var(--accent-blue);
+    font-size: 20px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 8px;
+    transition: background 0.15s;
+}
+
+.settings-close:hover {
+    background: rgba(74, 140, 255, 0.1);
+}
+
+.settings-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+/* Bottom nav */
+.settings-bottom-nav {
+    display: flex;
+    border-bottom: 1px solid var(--glass-border);
+    flex-shrink: 0;
+}
+
+.bottom-nav-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 8px;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.2s;
+    border-bottom: 2px solid transparent;
+}
+
+.bottom-nav-btn.active {
+    color: var(--accent-blue);
+    border-bottom-color: var(--accent-blue);
+}
+
+.bottom-nav-btn:hover:not(.active) {
+    color: var(--text-primary);
+    background: var(--bg-hover);
+}
+
+.bottom-nav-icon {
+    font-size: 20px;
+}
+
+.bottom-nav-label {
+    font-size: 11px;
+    font-weight: 500;
+}
+
+/* Sections */
+.settings-section {
+    display: none;
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px;
+    gap: 12px;
+}
+
+.settings-section.active {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Profile card */
+.settings-profile-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 20px;
+    text-align: center;
+}
+
+.settings-profile-avatar {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+    margin: 0 auto 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(74, 140, 255, 0.3);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.settings-profile-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.settings-profile-handle {
+    font-size: 14px;
+    color: var(--accent-blue);
+    margin-bottom: 12px;
+}
+
+.settings-edit-profile-btn {
+    background: var(--accent-blue);
+    color: white;
+    border: none;
+    padding: 10px 24px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.settings-edit-profile-btn:hover {
+    background: var(--accent-blue-hover);
+}
+
+/* Cards */
+.settings-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 16px;
+}
+
+.settings-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--glass-border);
+}
+
+.settings-card-icon {
+    font-size: 20px;
+}
+
+.settings-card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.settings-card-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+    line-height: 1.4;
+}
+
+/* Input row */
+.settings-input-row {
+    display: flex;
+    align-items: center;
+    background: var(--bg-input);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    padding: 0 12px;
+    margin-bottom: 8px;
+    transition: border-color 0.2s;
+}
+
+.settings-input-row:focus-within {
+    border-color: var(--accent-blue);
+}
+
+.settings-input-prefix {
+    color: var(--text-secondary);
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.settings-input {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--text-primary);
+    font-size: 15px;
+    padding: 12px 8px;
+    outline: none;
+    font-family: inherit;
+}
+
+.settings-input::placeholder {
+    color: var(--text-hint);
+}
+
+/* Buttons */
+.settings-btn-primary {
+    width: 100%;
+    background: var(--accent-blue);
+    color: white;
+    border: none;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 4px;
+}
+
+.settings-btn-primary:hover:not(:disabled) {
+    background: var(--accent-blue-hover);
+}
+
+.settings-btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.settings-btn-small {
+    background: rgba(74, 140, 255, 0.15);
+    color: var(--accent-blue);
+    border: none;
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s;
+    margin-top: 8px;
+}
+
+.settings-btn-small:hover {
+    background: rgba(74, 140, 255, 0.25);
+}
+
+/* List items */
+.settings-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    color: var(--text-primary);
+    font-size: 14px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+    transition: opacity 0.15s;
+}
+
+.settings-list-item:hover {
+    opacity: 0.8;
+}
+
+.settings-list-arrow {
+    color: var(--text-hint);
+    font-size: 18px;
+}
+
+.settings-list-value {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.settings-list-item-danger {
+    color: var(--accent-red);
+}
+
+.settings-list-item-toggle {
+    cursor: default;
+}
+
+.settings-list-item-toggle:hover {
+    opacity: 1;
+}
+
+/* Toggle switch */
+.toggle-switch {
+    position: relative;
+    width: 44px;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 13px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    left: 2px;
+    top: 2px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 0.2s;
+}
+
+.toggle-switch input:checked + .toggle-slider {
+    background: var(--accent-blue);
+}
+
+.toggle-switch input:checked + .toggle-slider::before {
+    transform: translateX(18px);
+}
+
+/* Select */
+.settings-select {
+    background: var(--bg-input);
+    border: 1px solid var(--glass-border);
+    color: var(--text-primary);
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    outline: none;
+    cursor: pointer;
+    width: 100%;
+}
+
+.settings-select:focus {
+    border-color: var(--accent-blue);
+}
+
+/* Time input */
+.settings-time-input {
+    background: var(--bg-input);
+    border: 1px solid var(--glass-border);
+    color: var(--text-primary);
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 14px;
+    outline: none;
+    width: 100px;
+}
+
+.settings-time-input:focus {
+    border-color: var(--accent-blue);
+}
+
+/* Error */
+.settings-error {
+    font-size: 13px;
+    color: var(--accent-red);
+    margin-bottom: 8px;
+    line-height: 1.3;
+}
+
+/* Mobile bottom nav */
+.mobile-bottom-nav {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: calc(60px + var(--safe-bottom));
+    padding-bottom: var(--safe-bottom);
+    background: rgba(15, 15, 25, 0.95);
+    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    border-top: 1px solid var(--glass-border);
+    z-index: 900;
+}
+
+.mobile-nav-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 8px 0;
+    transition: color 0.2s;
+}
+
+.mobile-nav-btn.active {
+    color: var(--accent-blue);
+}
+
+.mobile-nav-icon {
+    font-size: 22px;
+}
+
+.mobile-nav-label {
+    font-size: 11px;
+    font-weight: 500;
+}
+
+/* Settings button in sidebar header */
+.settings-btn {
+    background: none;
+    border: none;
+    font-size: 20px;
+    cursor: pointer;
+    padding: 6px 8px;
+    border-radius: 10px;
+    transition: background 0.15s;
+    margin-left: auto;
+}
+
+.settings-btn:hover {
+    background: var(--bg-hover);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .mobile-bottom-nav {
+        display: flex;
+    }
+    
+    .chat-area {
+        padding-bottom: calc(60px + var(--safe-bottom));
+    }
+}
+
+@media (min-width: 769px) {
+    .mobile-bottom-nav {
+        display: none !important;
+    }
 }
 </style>
 
