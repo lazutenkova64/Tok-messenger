@@ -9193,6 +9193,7 @@ const CAPSULE_POSITIONS = [
                 pendingAudioPreview.preload = 'auto';
 
                 pendingAudioPreview.ontimeupdate = () => {
+                    if (!pendingAudio) return;
                     const fill = document.getElementById('pendingAudioProgressFill');
                     const timeEl = document.getElementById('pendingAudioTime');
                     const totalDur = pendingAudio.duration || 0;
