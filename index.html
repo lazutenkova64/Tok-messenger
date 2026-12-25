@@ -182,6 +182,7 @@
                     <button class="action-btn" id="notificationBell" onclick="toggleNotificationBell()">🔔</button>
                     <button class="action-btn" id="searchInChatBtn" onclick="toggleChatSearch()">🔍</button>
                     <button class="action-btn" onclick="openProfileModal()">👤</button>
+                    <button class="action-btn" onclick="openSettings()" title="Настройки">⚙️</button>
                     <button class="action-btn" id="callBtn" style="display: none;" onclick="startCall()">📞</button>
                 </div>
             </div>
@@ -9849,8 +9850,9 @@ const CAPSULE_POSITIONS = [
          * Открыть панель настроек
          */
         function openSettings() {
+            console.log('[settings] openSettings called');
             const overlay = document.getElementById('settingsOverlay');
-            if (!overlay) return;
+            if (!overlay) { console.error('[settings] settingsOverlay not found'); return; }
             overlay.classList.add('active');
             document.body.style.overflow = 'hidden';
             loadSettingsProfile();
@@ -11180,6 +11182,11 @@ const CAPSULE_POSITIONS = [
     display: block;
 }
 
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
 /* ========== ПАНЕЛЬ НАСТРОЕК ========== */
 .settings-overlay {
     position: fixed;
@@ -11659,14 +11666,72 @@ const CAPSULE_POSITIONS = [
 
 /* Settings button in sidebar header */
 .settings-btn {
-    background: none;
-    border: none;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     font-size: 20px;
     cursor: pointer;
-    padding: 6px 8px;
+    padding: 6px 10px;
     border-radius: 10px;
-    transition: background 0.15s;
+    transition: all 0.15s;
     margin-left: auto;
+    z-index: 10;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.settings-btn:hover {
+    background: var(--bg-hover);
+}
+
+/* Mobile bottom nav */
+.mobile-bottom-nav {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: calc(60px + var(--safe-bottom));
+    padding-bottom: var(--safe-bottom);
+    background: rgba(15, 15, 25, 0.95);
+    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    border-top: 1px solid var(--glass-border);
+    z-index: 900;
+}
+
+.mobile-nav-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 8px 0;
+    transition: color 0.2s;
+}
+
+.mobile-nav-btn.active {
+    color: var(--accent-blue);
+}
+
+.mobile-nav-icon {
+    font-size: 22px;
+}
+
+.mobile-nav-label {
+    font-size: 11px;
+    font-weight: 500;
+}
+
+/* Sidebar header - ensure settings button is clickable */
+.sidebar-header {
+    position: relative;
+    z-index: 1;
 }
 
 .settings-btn:hover {
