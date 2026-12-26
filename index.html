@@ -385,7 +385,7 @@
                 <input type="text" class="modal-input" id="profileInSidebarNameInput" placeholder="Имя" maxlength="20" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
                 <div style="margin-bottom:10px;position:relative;">
                     <span style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--accent-blue);font-size:15px;font-weight:500;pointer-events:none;z-index:1;">@</span>
-                    <input type="text" class="modal-input" id="profileInSidebarHandleInput" placeholder="ваш_id" maxlength="20" pattern="[A-Za-z0-9_.]+" style="padding-left:26px;width:100%;box-sizing:border-box;margin-bottom:0;">
+                    <input type="text" class="modal-input" id="profileInSidebarHandleInput" placeholder="ваш_id" maxlength="20" pattern="[A-Za-z0-9_.]+" style="padding-left:32px;width:100%;box-sizing:border-box;margin-bottom:0;">
                 </div>
                 <input type="text" class="modal-input" id="profileInSidebarBioInput" placeholder="О себе" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;color:var(--text-secondary);font-size:14px;">
@@ -8369,12 +8369,8 @@ const CAPSULE_POSITIONS = [
             
             const chatsList = document.getElementById('chatsList');
             const profileSidebar = document.getElementById('profileInSidebar');
-            // Не показываем chatsList, если он уже скрыт (переход профиль→настройки)
-            if (chatsList && chatsList.style.display === 'none') {
-                // Оставляем скрытым — следующий view сам решит
-            } else if (chatsList) {
-                chatsList.style.display = 'flex';
-            }
+            // Всегда восстанавливаем chatsList при закрытии профиля
+            if (chatsList) chatsList.style.display = 'flex';
             if (profileSidebar) profileSidebar.style.display = 'none';
         }
         
@@ -8546,12 +8542,8 @@ const CAPSULE_POSITIONS = [
             
             const chatsList = document.getElementById('chatsList');
             const profileSidebar = document.getElementById('profileInSidebar');
-            // Не показываем chatsList, если он уже скрыт (переход профиль→настройки)
-            if (chatsList && chatsList.style.display === 'none') {
-                // Оставляем скрытым — следующий view сам решит
-            } else if (chatsList) {
-                chatsList.style.display = 'flex';
-            }
+            // Всегда восстанавливаем chatsList при закрытии профиля
+            if (chatsList) chatsList.style.display = 'flex';
             if (profileSidebar) profileSidebar.style.display = 'none';
         }
         
