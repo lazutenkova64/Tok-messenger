@@ -4411,20 +4411,20 @@
 
         // ========== КОНТЕКСТНОЕ МЕНЮ ДЛЯ ЧАТОВ ==========
         let chatContextMenuChatId = null;
-        let chatContextMenuChatType = null; // 'private', 'public', etc.
+        let chatContextMenuTabName = null; // 'chats', 'public', 'users'
 
-        function openChatContextMenu(chatId, chatType, x, y) {
+        function openChatContextMenu(chatId, tabName, x, y) {
             const menu = document.getElementById('chatContextMenu');
             if (!menu) return;
             
             chatContextMenuChatId = chatId;
-            chatContextMenuChatType = chatType;
+            chatContextMenuTabName = tabName;
             
-            // Обновляем метки
+            // Обновляем метки — логика: если есть непрочитанные → "Отметить прочитанным", иначе → "Отметить непрочитанным"
             const unread = unreadCounts[chatId] || 0;
             const markLabel = document.getElementById('chatCtxMarkLabel');
             if (markLabel) {
-                markLabel.textContent = unread > 0 ? 'Отметить непрочитанным' : 'Отметить прочитанным';
+                markLabel.textContent = unread > 0 ? 'Отметить прочитанным' : 'Отметить непрочитанным';
             }
             
             const isPinned = isChatPinned(chatId);
@@ -4433,10 +4433,10 @@
             if (pinLabel) pinLabel.textContent = isPinned ? 'Открепить' : 'Закрепить';
             if (pinIcon) pinIcon.textContent = isPinned ? '📌' : '📌';
             
-            // Скрываем "Удалить чат" для публичных чатов
+            // Скрываем "Удалить чат" только для вкладки «Публичные»
             const deleteBtn = menu.querySelector('.chat-ctx-delete');
             if (deleteBtn) {
-                deleteBtn.style.display = (chatType !== 'public') ? 'flex' : 'none';
+                deleteBtn.style.display = (tabName !== 'public') ? 'flex' : 'none';
             }
             
             menu.style.display = 'block';
@@ -4456,7 +4456,7 @@
             const menu = document.getElementById('chatContextMenu');
             if (menu) menu.style.display = 'none';
             chatContextMenuChatId = null;
-            chatContextMenuChatType = null;
+            chatContextMenuTabName = null;
         }
 
         async function handleChatContextAction(action) {
@@ -4466,14 +4466,14 @@
             if (action === 'markRead') {
                 const unread = unreadCounts[chatId] || 0;
                 if (unread > 0) {
-                    // Отметить непрочитанным
-                    unreadCounts[chatId] = unread;
+                    // Отметить прочитанным — сбросить счётчик
+                    unreadCounts[chatId] = 0;
                     localStorage.setItem(`unreadCounts_${currentUser.id}`, JSON.stringify(unreadCounts));
                     updateUnreadCounts();
                     updateAppBadge();
                 } else {
-                    // Отметить прочитанным
-                    unreadCounts[chatId] = 0;
+                    // Отметить непрочитанным — поставить счётчик 1
+                    unreadCounts[chatId] = 1;
                     localStorage.setItem(`unreadCounts_${currentUser.id}`, JSON.stringify(unreadCounts));
                     updateUnreadCounts();
                     updateAppBadge();
@@ -4532,11 +4532,9 @@
             if (chatItem) {
                 e.preventDefault();
                 const chatId = chatItem.dataset.chatId;
-                const chatType = chatItem.dataset.chatType || '';
-                const isPublic = chatItem.dataset.isPublic === 'true';
-                
+                // Передаём currentTab — чтобы знать, на какой вкладке открыли меню
                 if (chatId) {
-                    openChatContextMenu(chatId, isPublic ? 'public' : chatType, e.clientX, e.clientY);
+                    openChatContextMenu(chatId, currentTab || 'chats', e.clientX, e.clientY);
                 }
             }
         });
@@ -6474,6 +6472,7 @@
                                 ? '<span class="pin-indicator" style="width:8px; height:8px; flex-shrink:0; margin-right:4px; display:inline-flex; align-items:center; justify-content:center; font-size:11px;">⭐</span>' 
                                 : `<span class="status-dot ${statusClass}" style="width:8px; height:8px; flex-shrink:0; margin-right:4px;"></span>`}
                             ${escapeHtml(displayName)}
+                            ${isPinned ? '<span class="pin-icon" style="margin-left:4px;font-size:12px;">📌</span>' : ''}
                             ${chat.is_public ? '<span class="lock-icon">🌐</span>' : '<span class="lock-icon">🔒</span>'}
                         </div>
                         <div class="chat-last-row">
