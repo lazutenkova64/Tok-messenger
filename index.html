@@ -123,6 +123,260 @@
 
             <div class="chats-list" id="chatsList"></div>
 
+            <!-- Settings panel (replaces chats list when settings is opened) -->
+            <div class="settings-panel" id="settingsPanel">
+                <!-- Back button + header -->
+                <div class="settings-panel-header">
+                    <button class="settings-back-btn" onclick="closeSettings()" title="Назад">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                            <path d="M13 4L7 10L13 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                    <span class="settings-panel-title">Настройки</span>
+                    <button class="settings-close-btn" onclick="closeSettings()" title="Закрыть">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                            <path d="M4 4L14 14M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Tab navigation (horizontal pills) -->
+                <div class="settings-tabs" id="settingsTabs">
+                    <button class="settings-tab active" data-tab="profile" onclick="switchSettingsTab('profile')">
+                        <span class="settings-tab-icon">👤</span>
+                        <span>Профиль</span>
+                    </button>
+                    <button class="settings-tab" data-tab="notifications" onclick="switchSettingsTab('notifications')">
+                        <span class="settings-tab-icon">🔔</span>
+                        <span>Уведомления</span>
+                    </button>
+                    <button class="settings-tab" data-tab="data" onclick="switchSettingsTab('data')">
+                        <span class="settings-tab-icon">💾</span>
+                        <span>Данные</span>
+                    </button>
+                </div>
+
+                <!-- Scrollable content area -->
+                <div class="settings-panel-body" id="settingsPanelBody">
+
+                    <!-- Profile section -->
+                    <div class="settings-section active" id="settingsProfile">
+                        <!-- Profile card -->
+                        <div class="settings-profile-card">
+                            <div class="settings-profile-avatar" onclick="openAvatarModal()">👤</div>
+                            <div class="settings-profile-name" id="settingsName">Загрузка...</div>
+                            <div class="settings-profile-handle" id="settingsHandle">@id</div>
+                            <button class="settings-edit-profile-btn" onclick="openProfileInSidebar()">Изменить профиль</button>
+                        </div>
+
+                        <!-- Handle change -->
+                        <div class="settings-card">
+                            <div class="settings-card-header">
+                                <span class="settings-card-icon">🆔</span>
+                                <span class="settings-card-title">Уникальный @ID (handle)</span>
+                            </div>
+                            <p class="settings-card-desc">Ваш уникальный идентификатор. Символы: A-Za-z0-9_.</p>
+                            <div class="settings-input-row">
+                                <span class="settings-input-prefix">@</span>
+                                <input type="text" class="settings-input" id="settingsHandleInput" placeholder="ваш_id" maxlength="20" pattern="[A-Za-z0-9_.]+" oninput="validateHandleInput()">
+                            </div>
+                            <div id="settingsHandleError" class="settings-error" style="display:none;"></div>
+                            <button class="settings-btn-primary" id="settingsSaveHandleBtn" onclick="saveHandle()" disabled>Сохранить @ID</button>
+                        </div>
+
+                        <!-- Security -->
+                        <div class="settings-card">
+                            <div class="settings-card-header">
+                                <span class="settings-card-icon">🔒</span>
+                                <span class="settings-card-title">Безопасность</span>
+                            </div>
+                            <button class="settings-list-item" onclick="openForgotPasswordModal()">
+                                <span>Сменить пароль</span>
+                                <span class="settings-list-arrow">›</span>
+                            </button>
+                        </div>
+
+                        <!-- About -->
+                        <div class="settings-card">
+                            <div class="settings-card-header">
+                                <span class="settings-card-icon">ℹ️</span>
+                                <span class="settings-card-title">О приложении</span>
+                            </div>
+                            <div class="settings-list-item">
+                                <span>Версия</span>
+                                <span class="settings-list-value">1.0.0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Notifications section -->
+                    <div class="settings-section" id="settingsNotifications">
+                        <div class="settings-card">
+                            <div class="settings-card-header">
+                                <span class="settings-card-icon">🔔</span>
+                                <span class="settings-card-title">Уведомления</span>
+                            </div>
+                            
+                            <div class="settings-list-item settings-list-item-toggle">
+                                <span>Глобальные уведомления</span>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="settingsNotifGlobal" checked onchange="saveSettings()">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            
+                            <div class="settings-list-item settings-list-item-toggle">
+                                <span>Звук уведомлений</span>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="settingsNotifSound" checked onchange="saveSettings(); toggleSoundOptions()">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+
+                            <div id="soundOptions" class="settings-sub-options">
+                                <select class="settings-select" id="settingsSoundSelect" onchange="saveSettings(); playPreviewSound()">
+                                    <option value="ringtone">🔔 Ringtone</option>
+                                    <option value="call-accepted">📞 Call Accepted</option>
+                                    <option value="call-ended">📴 Call Ended</option>
+                                </select>
+                                <button class="settings-btn-small" onclick="playPreviewSound()">▶ Прослушать</button>
+                            </div>
+                            
+                            <div class="settings-list-item settings-list-item-toggle">
+                                <span>Вибрация</span>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="settingsNotifVibrate" onchange="saveSettings()">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <div class="settings-card-header">
+                                <span class="settings-card-icon">💬</span>
+                                <span class="settings-card-title">Уведомления по чатам</span>
+                            </div>
+                            
+                            <div class="settings-list-item settings-list-item-toggle">
+                                <span>Личные чаты</span>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="settingsNotifPersonal" checked onchange="saveSettings()">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            
+                            <div class="settings-list-item settings-list-item-toggle">
+                                <span>Групповые чаты</span>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="settingsNotifGroups" checked onchange="saveSettings()">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            
+                            <div class="settings-list-item settings-list-item-toggle">
+                                <span>Публичные чаты</span>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="settingsNotifPublic" onchange="saveSettings()">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <div class="settings-card-header">
+                                <span class="settings-card-icon">🌙</span>
+                                <span class="settings-card-title">Режим «Не беспокоить»</span>
+                            </div>
+                            
+                            <div class="settings-list-item settings-list-item-toggle">
+                                <span>Включить DND</span>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="settingsDND" onchange="saveSettings()">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            
+                            <div class="settings-list-item settings-list-item-toggle">
+                                <span>По расписанию</span>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="settingsDNDSchedule" onchange="saveSettings(); toggleDNDSchedule()">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                            
+                            <div id="dndScheduleOptions" class="settings-sub-options">
+                                <span style="font-size: 13px; color: var(--text-secondary);">С</span>
+                                <input type="time" class="settings-time-input" id="settingsDNDFrom" value="23:00" onchange="saveSettings()">
+                                <span style="font-size: 13px; color: var(--text-secondary);">до</span>
+                                <input type="time" class="settings-time-input" id="settingsDNDTo" value="07:00" onchange="saveSettings()">
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <div class="settings-card-header">
+                                <span class="settings-card-icon">⌨️</span>
+                                <span class="settings-card-title">Статус набора</span>
+                            </div>
+                            
+                            <div class="settings-list-item settings-list-item-toggle">
+                                <span>Показывать «печатает»</span>
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="settingsShowTyping" checked onchange="saveSettings()">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data section -->
+                    <div class="settings-section" id="settingsData">
+                        <div class="settings-card">
+                            <div class="settings-card-header">
+                                <span class="settings-card-icon">💾</span>
+                                <span class="settings-card-title">Данные и память</span>
+                            </div>
+                            
+                            <div class="settings-list-item">
+                                <span>localStorage</span>
+                                <span class="settings-list-value" id="settingsLocalStorageSize">—</span>
+                            </div>
+                            <div class="settings-list-item">
+                                <span>IndexedDB</span>
+                                <span class="settings-list-value" id="settingsIndexedDBSize">—</span>
+                            </div>
+                            <div class="settings-list-item">
+                                <span>Всего локальных данных</span>
+                                <span class="settings-list-value" id="settingsTotalSize">—</span>
+                            </div>
+                        </div>
+
+                        <div class="settings-card">
+                            <div class="settings-card-header">
+                                <span class="settings-card-icon">📥</span>
+                                <span class="settings-card-title">Экспорт данных</span>
+                            </div>
+                            <button class="settings-list-item" onclick="exportUserData()">
+                                <span>Скачать мои данные (JSON)</span>
+                                <span class="settings-list-arrow">›</span>
+                            </button>
+                        </div>
+
+                        <div class="settings-card">
+                            <div class="settings-card-header" style="border-left-color: var(--accent-red);">
+                                <span class="settings-card-icon">🗑️</span>
+                                <span class="settings-card-title" style="color: var(--accent-red);">Очистка</span>
+                            </div>
+                            <button class="settings-list-item settings-list-item-danger" onclick="clearLocalCache()">
+                                <span>Очистить кэш</span>
+                                <span class="settings-list-arrow">›</span>
+                            </button>
+                            <p class="settings-card-desc" style="margin-top: 8px;">Удалит локальные данные, кэш сообщений и превью. Аккаунт не затронется.</p>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
             <!-- Profile in sidebar (replaces chats list when profile is opened in-place) -->
             <div id="profileInSidebar" style="display:none; flex-direction:column; flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:16px 12px;">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:16px;">
@@ -9584,21 +9838,6 @@ const CAPSULE_POSITIONS = [
             if (splash) splash.classList.add('hidden');
         }, 3000);
 
-        // Move settings panel inside sidebar (replaces chats list)
-        (function initSettingsPanel() {
-            const panel = document.getElementById('settingsPanel');
-            const sidebar = document.getElementById('sidebar');
-            if (panel && sidebar) {
-                // Insert before profileInSidebar so order is: header, tabs, search, chats-list, settings-panel, profileInSidebar
-                const profileInSidebar = document.getElementById('profileInSidebar');
-                if (profileInSidebar) {
-                    sidebar.insertBefore(panel, profileInSidebar);
-                } else {
-                    sidebar.appendChild(panel);
-                }
-            }
-        })();
-
         // ========== SCROLL TO BOTTOM BUTTON ==========
 
         // ========== НАСТРОЙКИ ==========
@@ -10075,260 +10314,6 @@ const CAPSULE_POSITIONS = [
                 <label for="forwardAuthorToggle">Показывать автора</label>
             </div>
             <div id="forwardChatList" style="max-height: 400px; overflow-y: auto; margin-bottom: 12px;"></div>
-        </div>
-    </div>
-
-    <!-- ========== ПАНЕЛЬ НАСТРОЕК (ЛЕВАЯ ПАНЕЛЬ) ========== -->
-    <div class="settings-panel" id="settingsPanel">
-        <!-- Back button + header -->
-        <div class="settings-panel-header">
-            <button class="settings-back-btn" onclick="closeSettings()" title="Назад">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                    <path d="M13 4L7 10L13 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-            </button>
-            <span class="settings-panel-title">Настройки</span>
-            <button class="settings-close-btn" onclick="closeSettings()" title="Закрыть">
-                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                    <path d="M4 4L14 14M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-            </button>
-        </div>
-
-        <!-- Tab navigation (horizontal pills) -->
-        <div class="settings-tabs" id="settingsTabs">
-            <button class="settings-tab active" data-tab="profile" onclick="switchSettingsTab('profile')">
-                <span class="settings-tab-icon">👤</span>
-                <span>Профиль</span>
-            </button>
-            <button class="settings-tab" data-tab="notifications" onclick="switchSettingsTab('notifications')">
-                <span class="settings-tab-icon">🔔</span>
-                <span>Уведомления</span>
-            </button>
-            <button class="settings-tab" data-tab="data" onclick="switchSettingsTab('data')">
-                <span class="settings-tab-icon">💾</span>
-                <span>Данные</span>
-            </button>
-        </div>
-
-        <!-- Scrollable content area -->
-        <div class="settings-panel-body" id="settingsPanelBody">
-
-            <!-- Profile section -->
-            <div class="settings-section active" id="settingsProfile">
-                <!-- Profile card -->
-                <div class="settings-profile-card">
-                    <div class="settings-profile-avatar" onclick="openAvatarModal()">👤</div>
-                    <div class="settings-profile-name" id="settingsName">Загрузка...</div>
-                    <div class="settings-profile-handle" id="settingsHandle">@id</div>
-                    <button class="settings-edit-profile-btn" onclick="openProfileInSidebar()">Изменить профиль</button>
-                </div>
-
-                <!-- Handle change -->
-                <div class="settings-card">
-                    <div class="settings-card-header">
-                        <span class="settings-card-icon">🆔</span>
-                        <span class="settings-card-title">Уникальный @ID (handle)</span>
-                    </div>
-                    <p class="settings-card-desc">Ваш уникальный идентификатор. Символы: A-Za-z0-9_.</p>
-                    <div class="settings-input-row">
-                        <span class="settings-input-prefix">@</span>
-                        <input type="text" class="settings-input" id="settingsHandleInput" placeholder="ваш_id" maxlength="20" pattern="[A-Za-z0-9_.]+" oninput="validateHandleInput()">
-                    </div>
-                    <div id="settingsHandleError" class="settings-error" style="display:none;"></div>
-                    <button class="settings-btn-primary" id="settingsSaveHandleBtn" onclick="saveHandle()" disabled>Сохранить @ID</button>
-                </div>
-
-                <!-- Security -->
-                <div class="settings-card">
-                    <div class="settings-card-header">
-                        <span class="settings-card-icon">🔒</span>
-                        <span class="settings-card-title">Безопасность</span>
-                    </div>
-                    <button class="settings-list-item" onclick="openForgotPasswordModal()">
-                        <span>Сменить пароль</span>
-                        <span class="settings-list-arrow">›</span>
-                    </button>
-                </div>
-
-                <!-- About -->
-                <div class="settings-card">
-                    <div class="settings-card-header">
-                        <span class="settings-card-icon">ℹ️</span>
-                        <span class="settings-card-title">О приложении</span>
-                    </div>
-                    <div class="settings-list-item">
-                        <span>Версия</span>
-                        <span class="settings-list-value">1.0.0</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Notifications section -->
-            <div class="settings-section" id="settingsNotifications">
-                <div class="settings-card">
-                    <div class="settings-card-header">
-                        <span class="settings-card-icon">🔔</span>
-                        <span class="settings-card-title">Уведомления</span>
-                    </div>
-                    
-                    <div class="settings-list-item settings-list-item-toggle">
-                        <span>Глобальные уведомления</span>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="settingsNotifGlobal" checked onchange="saveSettings()">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    
-                    <div class="settings-list-item settings-list-item-toggle">
-                        <span>Звук уведомлений</span>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="settingsNotifSound" checked onchange="saveSettings(); toggleSoundOptions()">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-
-                    <div id="soundOptions" class="settings-sub-options">
-                        <select class="settings-select" id="settingsSoundSelect" onchange="saveSettings(); playPreviewSound()">
-                            <option value="ringtone">🔔 Ringtone</option>
-                            <option value="call-accepted">📞 Call Accepted</option>
-                            <option value="call-ended">📴 Call Ended</option>
-                        </select>
-                        <button class="settings-btn-small" onclick="playPreviewSound()">▶ Прослушать</button>
-                    </div>
-                    
-                    <div class="settings-list-item settings-list-item-toggle">
-                        <span>Вибрация</span>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="settingsNotifVibrate" onchange="saveSettings()">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="settings-card">
-                    <div class="settings-card-header">
-                        <span class="settings-card-icon">💬</span>
-                        <span class="settings-card-title">Уведомления по чатам</span>
-                    </div>
-                    
-                    <div class="settings-list-item settings-list-item-toggle">
-                        <span>Личные чаты</span>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="settingsNotifPersonal" checked onchange="saveSettings()">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    
-                    <div class="settings-list-item settings-list-item-toggle">
-                        <span>Групповые чаты</span>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="settingsNotifGroups" checked onchange="saveSettings()">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    
-                    <div class="settings-list-item settings-list-item-toggle">
-                        <span>Публичные чаты</span>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="settingsNotifPublic" onchange="saveSettings()">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="settings-card">
-                    <div class="settings-card-header">
-                        <span class="settings-card-icon">🌙</span>
-                        <span class="settings-card-title">Режим «Не беспокоить»</span>
-                    </div>
-                    
-                    <div class="settings-list-item settings-list-item-toggle">
-                        <span>Включить DND</span>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="settingsDND" onchange="saveSettings()">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    
-                    <div class="settings-list-item settings-list-item-toggle">
-                        <span>По расписанию</span>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="settingsDNDSchedule" onchange="saveSettings(); toggleDNDSchedule()">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    
-                    <div id="dndScheduleOptions" class="settings-sub-options">
-                        <span style="font-size: 13px; color: var(--text-secondary);">С</span>
-                        <input type="time" class="settings-time-input" id="settingsDNDFrom" value="23:00" onchange="saveSettings()">
-                        <span style="font-size: 13px; color: var(--text-secondary);">до</span>
-                        <input type="time" class="settings-time-input" id="settingsDNDTo" value="07:00" onchange="saveSettings()">
-                    </div>
-                </div>
-
-                <div class="settings-card">
-                    <div class="settings-card-header">
-                        <span class="settings-card-icon">⌨️</span>
-                        <span class="settings-card-title">Статус набора</span>
-                    </div>
-                    
-                    <div class="settings-list-item settings-list-item-toggle">
-                        <span>Показывать «печатает»</span>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="settingsShowTyping" checked onchange="saveSettings()">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Data section -->
-            <div class="settings-section" id="settingsData">
-                <div class="settings-card">
-                    <div class="settings-card-header">
-                        <span class="settings-card-icon">💾</span>
-                        <span class="settings-card-title">Данные и память</span>
-                    </div>
-                    
-                    <div class="settings-list-item">
-                        <span>localStorage</span>
-                        <span class="settings-list-value" id="settingsLocalStorageSize">—</span>
-                    </div>
-                    <div class="settings-list-item">
-                        <span>IndexedDB</span>
-                        <span class="settings-list-value" id="settingsIndexedDBSize">—</span>
-                    </div>
-                    <div class="settings-list-item">
-                        <span>Всего локальных данных</span>
-                        <span class="settings-list-value" id="settingsTotalSize">—</span>
-                    </div>
-                </div>
-
-                <div class="settings-card">
-                    <div class="settings-card-header">
-                        <span class="settings-card-icon">📥</span>
-                        <span class="settings-card-title">Экспорт данных</span>
-                    </div>
-                    <button class="settings-list-item" onclick="exportUserData()">
-                        <span>Скачать мои данные (JSON)</span>
-                        <span class="settings-list-arrow">›</span>
-                    </button>
-                </div>
-
-                <div class="settings-card">
-                    <div class="settings-card-header" style="border-left-color: var(--accent-red);">
-                        <span class="settings-card-icon">🗑️</span>
-                        <span class="settings-card-title" style="color: var(--accent-red);">Очистка</span>
-                    </div>
-                    <button class="settings-list-item settings-list-item-danger" onclick="clearLocalCache()">
-                        <span>Очистить кэш</span>
-                        <span class="settings-list-arrow">›</span>
-                    </button>
-                    <p class="settings-card-desc" style="margin-top: 8px;">Удалит локальные данные, кэш сообщений и превью. Аккаунт не затронется.</p>
-                </div>
-            </div>
-
         </div>
     </div>
 
