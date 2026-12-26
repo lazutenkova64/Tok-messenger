@@ -199,6 +199,7 @@
             flex-direction: column;
             box-shadow: none;
             max-width: 100%;
+            overflow-x: hidden;
             padding-top: var(--safe-top);
             padding-bottom: var(--safe-bottom);
             padding-left: var(--safe-left);
@@ -224,6 +225,7 @@
                 backdrop-filter: blur(calc(var(--glass-blur-sidebar) * var(--glass-intensity))) saturate(1.6) !important;
                 -webkit-backdrop-filter: blur(calc(var(--glass-blur-sidebar) * var(--glass-intensity))) saturate(1.6) !important;
                 padding: 0;
+                overflow-x: hidden;
             }
         }
 
@@ -2668,14 +2670,17 @@
     display: flex;
 }
 
-.settings-panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px;
-    gap: 8px;
-    border-bottom: 1px solid var(--glass-border);
-}
+        .settings-panel-header {
+            width: 100%;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px;
+            gap: 8px;
+            border-bottom: 1px solid var(--glass-border);
+            flex-shrink: 0;
+        }
 
 .settings-back-btn,
 .settings-close-btn {
@@ -2707,29 +2712,35 @@
     text-align: center;
 }
 
-.settings-tabs {
-    display: flex;
-    gap: 6px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--glass-border);
-}
+        .settings-tabs {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--glass-border);
+            flex-shrink: 0;
+        }
 
-.settings-tab {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    padding: 8px 12px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.04);
-    color: var(--text-secondary);
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
+        .settings-tab {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 8px;
+            padding: 10px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-sizing: border-box;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
 
 .settings-tab:hover {
     background: rgba(255, 255, 255, 0.08);
@@ -2746,12 +2757,15 @@
     font-size: 14px;
 }
 
-.settings-panel-body {
-    flex: 1;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding: 16px 12px;
-}
+        .settings-panel-body {
+            flex: 1;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 16px 12px;
+            width: 100%;
+            box-sizing: border-box;
+            overflow-wrap: break-word;
+        }
 
 .settings-section {
     display: none;
@@ -2761,21 +2775,27 @@
     display: block;
 }
 
-.settings-card {
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    padding: 16px;
-    margin-bottom: 12px;
-    backdrop-filter: blur(10px);
-}
+        .settings-card {
+            width: 100%;
+            box-sizing: border-box;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 12px;
+            backdrop-filter: blur(10px);
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+        }
 
-.settings-card-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-}
+        .settings-card-header {
+            width: 100%;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
 
 .settings-card-icon {
     font-size: 20px;
@@ -2787,22 +2807,28 @@
     color: var(--text-primary);
 }
 
-.settings-card-desc {
-    font-size: 13px;
-    color: var(--text-secondary);
-    margin: 0 0 12px 0;
-    line-height: 1.4;
-}
+        .settings-card-desc {
+            width: 100%;
+            box-sizing: border-box;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin: 0 0 12px 0;
+            line-height: 1.4;
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+        }
 
-.settings-input-row {
-    display: flex;
-    align-items: center;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
-    padding: 0 12px;
-    margin-bottom: 8px;
-}
+        .settings-input-row {
+            width: 100%;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 0 12px;
+            margin-bottom: 8px;
+        }
 
 .settings-input-prefix {
     color: var(--accent-blue);
@@ -2810,15 +2836,18 @@
     font-weight: 500;
 }
 
-.settings-input {
-    flex: 1;
-    background: transparent;
-    border: none;
-    outline: none;
-    color: var(--text-primary);
-    font-size: 15px;
-    padding: 12px 8px;
-}
+        .settings-input {
+            flex: 1;
+            width: 0;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-primary);
+            font-size: 15px;
+            padding: 12px 8px;
+            box-sizing: border-box;
+            max-width: 100%;
+        }
 
 .settings-input::placeholder {
     color: var(--text-secondary);
@@ -3107,6 +3136,7 @@
         background: rgba(15, 15, 25, 0.95) !important;
         backdrop-filter: blur(20px) saturate(1.6) !important;
         -webkit-backdrop-filter: blur(20px) saturate(1.6) !important;
+        overflow-x: hidden;
     }
 
     .settings-panel.active {

@@ -166,7 +166,7 @@
                             <div class="settings-profile-avatar" onclick="openAvatarModal()">👤</div>
                             <div class="settings-profile-name" id="settingsName">Загрузка...</div>
                             <div class="settings-profile-handle" id="settingsHandle">@id</div>
-                            <button class="settings-edit-profile-btn" onclick="openProfileInSidebar()">Изменить профиль</button>
+                            <button class="settings-edit-profile-btn" onclick="openProfileInSidebar()">Перейти в профиль</button>
                         </div>
 
                         <!-- Handle change -->
@@ -407,6 +407,7 @@
                     </div>
                 </div>
                 <button class="modal-btn" onclick="saveProfileInSidebar()" style="width:100%;">Сохранить</button>
+                <button class="modal-btn" onclick="closeProfileInSidebar(); setTimeout(openSettings, 100);" style="width:100%; margin-top:6px; background:rgba(74,140,255,0.15); color:var(--accent-blue);">⚙️ Настройки</button>
                 <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border-light);text-align:center;">
                     <button onclick="logout()" style="background:none;border:none;color:#ff3b30;font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;transition:background 0.15s;" onmouseover="this.style.background='rgba(255,59,48,0.1)'" onmouseout="this.style.background='none'">
                         <span style="font-size:18px;">🚪</span><span>Выйти</span>
@@ -8333,6 +8334,10 @@ const CAPSULE_POSITIONS = [
             
             profileInSidebarMode = true;
             
+            // Close settings if open
+            const settingsPanel = document.getElementById('settingsPanel');
+            if (settingsPanel) settingsPanel.classList.remove('active');
+            
             // Заполняем данные
             document.getElementById('profileInSidebarNameInput').value = currentUser.name;
             document.getElementById('profileInSidebarHandleInput').value = currentUser.handle || '';
@@ -8369,7 +8374,7 @@ const CAPSULE_POSITIONS = [
             
             const chatsList = document.getElementById('chatsList');
             const profileSidebar = document.getElementById('profileInSidebar');
-            if (chatsList) chatsList.style.display = 'block';
+            if (chatsList) chatsList.style.display = 'flex';
             if (profileSidebar) profileSidebar.style.display = 'none';
         }
         
@@ -8491,7 +8496,6 @@ const CAPSULE_POSITIONS = [
         window.openProfileModal = openProfileModal;
         window.closeProfileModal = closeProfileModal;
 
-
         
         /**
          * Открыть профиль НА МЕСТЕ списка чатов (в сайдбаре).
@@ -8501,6 +8505,10 @@ const CAPSULE_POSITIONS = [
             if (!currentUser) return;
             
             profileInSidebarMode = true;
+            
+            // Close settings if open
+            const settingsPanel = document.getElementById('settingsPanel');
+            if (settingsPanel) settingsPanel.classList.remove('active');
             
             // Заполняем данные
             document.getElementById('profileInSidebarNameInput').value = currentUser.name;
@@ -8538,7 +8546,7 @@ const CAPSULE_POSITIONS = [
             
             const chatsList = document.getElementById('chatsList');
             const profileSidebar = document.getElementById('profileInSidebar');
-            if (chatsList) chatsList.style.display = 'block';
+            if (chatsList) chatsList.style.display = 'flex';
             if (profileSidebar) profileSidebar.style.display = 'none';
         }
         
@@ -9851,11 +9859,15 @@ const CAPSULE_POSITIONS = [
             console.log('[settings] openSettings called');
             const panel = document.getElementById('settingsPanel');
             const chatsList = document.getElementById('chatsList');
+            const profileSidebar = document.getElementById('profileInSidebar');
             if (!panel) { console.error('[settings] settingsPanel not found'); return; }
-            // Hide chats list, search bar, and create button
+            // Hide chats list, search bar, create button, AND profile
             if (chatsList) chatsList.style.display = 'none';
             const searchBar = document.querySelector('.search-bar');
             if (searchBar) searchBar.style.display = 'none';
+            // Close profile if open
+            if (profileSidebar) profileSidebar.style.display = 'none';
+            profileInSidebarMode = false;
             // Show settings panel
             panel.classList.add('active');
             loadSettingsProfile();
