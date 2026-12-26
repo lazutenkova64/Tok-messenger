@@ -8369,8 +8369,8 @@ const CAPSULE_POSITIONS = [
             
             const chatsList = document.getElementById('chatsList');
             const profileSidebar = document.getElementById('profileInSidebar');
-            // Всегда восстанавливаем chatsList при закрытии профиля
-            if (chatsList) chatsList.style.display = 'flex';
+            // Сбрасываем inline-стили — как в closeSettings() (пустая строка, не 'flex')
+            if (chatsList) chatsList.style.display = '';
             if (profileSidebar) profileSidebar.style.display = 'none';
         }
         
@@ -8542,8 +8542,8 @@ const CAPSULE_POSITIONS = [
             
             const chatsList = document.getElementById('chatsList');
             const profileSidebar = document.getElementById('profileInSidebar');
-            // Всегда восстанавливаем chatsList при закрытии профиля
-            if (chatsList) chatsList.style.display = 'flex';
+            // Сбрасываем inline-стили — как в closeSettings() (пустая строка, не 'flex')
+            if (chatsList) chatsList.style.display = '';
             if (profileSidebar) profileSidebar.style.display = 'none';
         }
         
