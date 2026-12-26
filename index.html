@@ -1763,21 +1763,29 @@
             if (!currentUser) return [];
             
             try {
+                // Загружаем членства с is_unread и deleted_at
                 const { data: memberships, error: membersError } = await db
                     .from('chat_members')
-                    .select('chat_id')
+                    .select('chat_id, is_unread, deleted_at')
                     .eq('user_id', currentUser.id);
                 
                 if (membersError) throw membersError;
                 
-                const chatIds = memberships.map(m => m.chat_id);
+                // Строим карту: chat_id -> { is_unread, deleted_at }
+                const memberMap = {};
+                memberships.forEach(m => {
+                    memberMap[m.chat_id] = { is_unread: !!m.is_unread, deleted_at: m.deleted_at };
+                });
+                
+                // Фильтруем удалённые чаты (deleted_at IS NOT NULL)
+                const activeChatIds = Object.keys(memberMap).filter(id => !memberMap[id].deleted_at);
                 
                 let userChats = [];
-                if (chatIds.length > 0) {
+                if (activeChatIds.length > 0) {
                     const { data: chats, error: chatsError } = await db
                         .from('chats')
                         .select('*')
-                        .in('id', chatIds)
+                        .in('id', activeChatIds)
                         .order('created_at', { ascending: false });
                     
                     if (chatsError) throw chatsError;
@@ -1793,10 +1801,20 @@
                 if (publicError) throw publicError;
                 publicChats = allPublicChats || [];
                 
+                // Слияние is_unread в объекты чатов
                 myChats = userChats.map(chat => ({
                     ...chat,
-                    avatar: chat.is_public ? '👥' : '👤'
+                    avatar: chat.is_public ? '👥' : '👤',
+                    is_unread: memberMap[chat.id]?.is_unread || false
                 }));
+                
+                // Синхронизируем unreadCounts из is_unread БД
+                Object.keys(memberMap).forEach(chatId => {
+                    if (memberMap[chatId].is_unread) {
+                        unreadCounts[chatId] = 1;
+                    }
+                });
+                localStorage.setItem(`unreadCounts_${currentUser.id}`, JSON.stringify(unreadCounts));
                 
                 localStorage.setItem(`myChats_${currentUser.id}`, JSON.stringify(myChats));
                 
@@ -4464,20 +4482,28 @@
             if (!chatId) return;
             
             if (action === 'markRead') {
-                const unread = unreadCounts[chatId] || 0;
-                if (unread > 0) {
-                    // Отметить прочитанным — сбросить счётчик
-                    unreadCounts[chatId] = 0;
-                    localStorage.setItem(`unreadCounts_${currentUser.id}`, JSON.stringify(unreadCounts));
-                    updateUnreadCounts();
-                    updateAppBadge();
-                } else {
-                    // Отметить непрочитанным — поставить счётчик 1
-                    unreadCounts[chatId] = 1;
-                    localStorage.setItem(`unreadCounts_${currentUser.id}`, JSON.stringify(unreadCounts));
-                    updateUnreadCounts();
-                    updateAppBadge();
+                // Определяем текущее состояние из БД (is_unread) или из unreadCounts
+                const chat = myChats.find(c => c.id === chatId);
+                const wasUnread = chat?.is_unread || (unreadCounts[chatId] || 0) > 0;
+                const newIsUnread = !wasUnread; // инвертируем
+                
+                try {
+                    // Сохраняем в БД: chat_members.is_unread
+                    await db.from('chat_members')
+                        .update({ is_unread: newIsUnread })
+                        .eq('chat_id', chatId)
+                        .eq('user_id', currentUser.id);
+                } catch (err) {
+                    console.error('Error updating is_unread in DB:', err);
                 }
+                
+                // Обновляем локальное состояние
+                if (chat) chat.is_unread = newIsUnread;
+                unreadCounts[chatId] = newIsUnread ? 1 : 0;
+                localStorage.setItem(`unreadCounts_${currentUser.id}`, JSON.stringify(unreadCounts));
+                
+                updateUnreadCounts();
+                updateAppBadge();
                 updateChatsList();
             } else if (action === 'togglePin') {
                 togglePinChat(chatId, { stopPropagation: () => {} });
@@ -4491,6 +4517,16 @@
 
         async function deleteChatSelf(chatId) {
             if (!currentUser) return;
+            
+            // Сохраняем в БД: chat_members.deleted_at
+            try {
+                await db.from('chat_members')
+                    .update({ deleted_at: new Date().toISOString() })
+                    .eq('chat_id', chatId)
+                    .eq('user_id', currentUser.id);
+            } catch (err) {
+                console.error('Error updating deleted_at in DB:', err);
+            }
             
             // Soft-delete: добавляем в locallyDeletedChats
             locallyDeletedChats.add(chatId);
@@ -6413,7 +6449,10 @@
 
         function renderChatItem(chat) {
             const lastMsg = messages[chat.id] && messages[chat.id].length > 0 ? messages[chat.id][messages[chat.id].length - 1] : null;
-            const unread = unreadCounts[chat.id] || 0;
+            // Проверяем is_unread из БД и unreadCounts из JS — показываем бейдж если хотя бы одно true
+            const dbUnread = chat.is_unread ? 1 : 0;
+            const jsUnread = unreadCounts[chat.id] || 0;
+            const unread = Math.max(dbUnread, jsUnread);
             const isPinned = isChatPinned(chat.id);
             
             let lastMessageText = 'Нет сообщений';
