@@ -21,7 +21,7 @@
         }
         @font-face {
             font-family: "Noto Color Emoji";
-            src: url("./NotoColorEmoji.ttf") format("truetype");
+            src: url("./NotoColorEmoji-Regular.ttf") format("truetype");
             font-display: swap;
         }
 
