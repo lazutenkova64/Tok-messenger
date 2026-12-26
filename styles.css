@@ -217,6 +217,8 @@
                 transform: none;
                 width: 360px;
                 max-width: 360px;
+                display: flex;
+                flex-direction: column;
                 border-right: 1px solid var(--glass-border);
                 background: rgba(15, 15, 25, calc(0.3 + 0.4 * var(--glass-intensity))) !important;
                 backdrop-filter: blur(calc(var(--glass-blur-sidebar) * var(--glass-intensity))) saturate(1.6) !important;
@@ -2650,4 +2652,464 @@
 
 #profileInSidebar .modal-btn {
     width: 100%;
+}
+
+/* ========== Панель настроек (внутри sidebar) ========== */
+.settings-panel {
+    display: none;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+    background: transparent;
+    animation: fadeIn 0.2s ease;
+}
+
+.settings-panel.active {
+    display: flex;
+}
+
+.settings-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px;
+    gap: 8px;
+    border-bottom: 1px solid var(--glass-border);
+}
+
+.settings-back-btn,
+.settings-close-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--accent-blue);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+}
+
+.settings-back-btn:hover,
+.settings-close-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.settings-panel-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-primary);
+    flex: 1;
+    text-align: center;
+}
+
+.settings-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--glass-border);
+}
+
+.settings-tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.settings-tab:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary);
+}
+
+.settings-tab.active {
+    background: var(--accent-blue);
+    color: #fff;
+    border-color: var(--accent-blue);
+}
+
+.settings-tab-icon {
+    font-size: 14px;
+}
+
+.settings-panel-body {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px 12px;
+}
+
+.settings-section {
+    display: none;
+}
+
+.settings-section.active {
+    display: block;
+}
+
+.settings-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 12px;
+    backdrop-filter: blur(10px);
+}
+
+.settings-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.settings-card-icon {
+    font-size: 20px;
+}
+
+.settings-card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.settings-card-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: 0 0 12px 0;
+    line-height: 1.4;
+}
+
+.settings-input-row {
+    display: flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 0 12px;
+    margin-bottom: 8px;
+}
+
+.settings-input-prefix {
+    color: var(--accent-blue);
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.settings-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-primary);
+    font-size: 15px;
+    padding: 12px 8px;
+}
+
+.settings-input::placeholder {
+    color: var(--text-secondary);
+}
+
+.settings-error {
+    font-size: 13px;
+    color: #ff3b30;
+    margin-bottom: 8px;
+}
+
+.settings-btn-primary {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    background: var(--accent-blue);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+.settings-btn-primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.settings-btn-primary:not(:disabled):hover {
+    opacity: 0.85;
+}
+
+.settings-list-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    background: transparent;
+    border: none;
+    color: var(--text-primary);
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.settings-list-arrow {
+    color: var(--text-secondary);
+    font-size: 18px;
+}
+
+.settings-list-value {
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+/* Profile card в настройках */
+.settings-profile-card {
+    text-align: center;
+    padding: 20px 16px;
+    margin-bottom: 16px;
+}
+
+.settings-profile-avatar {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    color: #fff;
+    margin: 0 auto 12px;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0, 122, 255, 0.3);
+}
+
+.settings-profile-name {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.settings-profile-handle {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.settings-edit-profile-btn {
+    padding: 10px 20px;
+    border: 1px solid var(--accent-blue);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--accent-blue);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.settings-edit-profile-btn:hover {
+    background: rgba(0, 122, 255, 0.1);
+}
+
+/* Toggle switches */
+.settings-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+}
+
+.settings-toggle-label {
+    font-size: 15px;
+    color: var(--text-primary);
+}
+
+.settings-toggle-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+}
+
+.settings-toggle {
+    position: relative;
+    width: 48px;
+    height: 28px;
+    flex-shrink: 0;
+}
+
+.settings-toggle input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.settings-toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 28px;
+    transition: background 0.2s ease;
+}
+
+.settings-toggle-slider:before {
+    content: '';
+    position: absolute;
+    height: 22px;
+    width: 22px;
+    left: 3px;
+    bottom: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.2s ease;
+}
+
+.settings-toggle input:checked + .settings-toggle-slider {
+    background: var(--accent-blue);
+}
+
+.settings-toggle input:checked + .settings-toggle-slider:before {
+    transform: translateX(20px);
+}
+
+/* Select dropdown */
+.settings-select {
+    width: 100%;
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    color: var(--text-primary);
+    font-size: 15px;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23999' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+}
+
+.settings-select option {
+    background: #1a1a2e;
+    color: var(--text-primary);
+}
+
+/* Danger zone */
+.settings-danger-btn {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid rgba(255, 59, 48, 0.3);
+    border-radius: 12px;
+    background: rgba(255, 59, 48, 0.08);
+    color: #ff3b30;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.settings-danger-btn:hover {
+    background: rgba(255, 59, 48, 0.15);
+}
+
+/* Toggle switch (для уведомлений) */
+.toggle-switch {
+    position: relative;
+    width: 48px;
+    height: 28px;
+    flex-shrink: 0;
+}
+
+.toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 28px;
+    transition: background 0.2s ease;
+}
+
+.toggle-slider:before {
+    content: '';
+    position: absolute;
+    height: 22px;
+    width: 22px;
+    left: 3px;
+    bottom: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.2s ease;
+}
+
+.toggle-switch input:checked + .toggle-slider {
+    background: var(--accent-blue);
+}
+
+.toggle-switch input:checked + .toggle-slider:before {
+    transform: translateX(20px);
+}
+
+/* Settings sub-options */
+.settings-sub-options {
+    padding: 12px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.settings-btn-small {
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+    white-space: nowrap;
+}
+
+.settings-btn-small:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+    .settings-panel {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        z-index: 1001;
+        background: rgba(15, 15, 25, 0.95) !important;
+        backdrop-filter: blur(20px) saturate(1.6) !important;
+        -webkit-backdrop-filter: blur(20px) saturate(1.6) !important;
+    }
+
+    .settings-panel.active {
+        display: flex;
+    }
 }
