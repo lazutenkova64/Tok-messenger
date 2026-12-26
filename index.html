@@ -2603,7 +2603,7 @@
                 }
                 const { data, error } = await db
                     .from('messages')
-                    .select('id,chat_id,sender_id,text,created_at,read_at,is_admin,edited,reply_to,forwarded_from')
+                    .select('id,chat_id,sender_id,text,created_at,read_at,is_admin,edited,reply_to,forwarded_from,audio,image,duration')
                     .eq('chat_id', chatId)
                     .order('created_at', { ascending: false })
                     .limit(30);
@@ -3644,8 +3644,10 @@
             }
             if (sendBtnDisabled) { alert('Слишком часто!'); return; }
             const input = document.getElementById('messageInput');
-            const text = input.value.trim();
+            const rawValue = input.value;
+            const text = rawValue.trim();
             if (!currentChat) { alert('Сначала выберите чат'); return; }
+            // Разрешаем отправку эмодзи-только сообщений (trim() не убирает эмодзи)
             if (!text && !pendingImage && !pendingAudio && !pendingForward) return;
             
             disableSendButton();
@@ -5117,6 +5119,8 @@
                     
                     if (msg.text) {
                         let displayText = escapeHtml(msg.text);
+                        // Обёртываем эмодзи в span.emoji-large для крупного размера
+                        displayText = displayText.replace(/([\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{200D}\u{20E3}\u{FE0F}])/gu, '<span class="emoji-large">$1</span>');
                         if (typeof chatSearchMatches !== 'undefined' && chatSearchMatches.length > 0) {
                             const escapedSearch = chatSearchTerm ? chatSearchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
                             if (escapedSearch) {

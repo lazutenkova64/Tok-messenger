@@ -979,6 +979,13 @@
             box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
 
+        /* Эмодзи в сообщениях — крупнее, как в реакциях */
+        .message-bubble .emoji-large {
+            font-size: 1.5em;
+            line-height: 1.2;
+            vertical-align: middle;
+        }
+
         .message.out .message-bubble {
             background: rgba(74, 140, 255, calc(0.35 - 0.2 * var(--glass-intensity)));
             backdrop-filter: blur(calc(14px * var(--glass-intensity)));
