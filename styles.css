@@ -1091,6 +1091,18 @@
             box-shadow: 0 2px 8px rgba(74, 140, 255, 0.4);
         }
 
+        /* Ручная пометка непрочитанным — просто точка без цифры */
+        .chat-unread-manual {
+            background: var(--accent-blue);
+            box-shadow: 0 2px 8px rgba(74, 140, 255, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            line-height: 1;
+            padding: 2px 0;
+        }
+
         /* Фото в сообщениях */
         .image-container {
             position: relative;

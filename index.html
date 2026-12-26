@@ -3626,6 +3626,22 @@
                 saveLocallyDeletedChats();
                 // Не удаляем cut-off — старые сообщения остаются скрытыми
             }
+            // Если чат был удалён (deleted_at в БД), сбрасываем deleted_at при отправке
+            if (currentChat && currentChat.id) {
+                try {
+                    await db.from('chat_members')
+                        .update({ deleted_at: null })
+                        .eq('chat_id', currentChat.id)
+                        .eq('user_id', currentUser.id);
+                    // Возвращаем чат в myChats если его там нет
+                    if (!myChats.find(c => c.id === currentChat.id)) {
+                        myChats.push(currentChat);
+                        localStorage.setItem(`myChats_${currentUser.id}`, JSON.stringify(myChats));
+                    }
+                } catch (err) {
+                    console.error('Error resetting deleted_at on send:', err);
+                }
+            }
             if (sendBtnDisabled) { alert('Слишком часто!'); return; }
             const input = document.getElementById('messageInput');
             const text = input.value.trim();
@@ -4438,11 +4454,13 @@
             chatContextMenuChatId = chatId;
             chatContextMenuTabName = tabName;
             
-            // Обновляем метки — логика: если есть непрочитанные → "Отметить прочитанным", иначе → "Отметить непрочитанным"
-            const unread = unreadCounts[chatId] || 0;
+            // Обновляем метки — логика: если есть непрочитанные (из БД или из JS) → "Отметить прочитанным", иначе → "Отметить непрочитанным"
+            const chat = myChats.find(c => c.id === chatId);
+            const isUnreadFromDB = chat?.is_unread || false;
+            const isUnreadFromJS = (unreadCounts[chatId] || 0) > 0;
             const markLabel = document.getElementById('chatCtxMarkLabel');
             if (markLabel) {
-                markLabel.textContent = unread > 0 ? 'Отметить прочитанным' : 'Отметить непрочитанным';
+                markLabel.textContent = (isUnreadFromDB || isUnreadFromJS) ? 'Отметить прочитанным' : 'Отметить непрочитанным';
             }
             
             const isPinned = isChatPinned(chatId);
@@ -6520,7 +6538,9 @@
                         </div>
                     </div>
                     <div class="chat-meta">
-                        ${unread > 0 ? `<div class="chat-unread">${unread}</div>` : ''}
+                        ${(chat.is_unread && jsUnread === 0)
+                            ? `<div class="chat-unread chat-unread-manual">●</div>`
+                            : (jsUnread > 0 ? `<div class="chat-unread">${jsUnread}</div>` : '')}
                     </div>
                 </div>
             `;
