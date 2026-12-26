@@ -9334,24 +9334,19 @@ const CAPSULE_POSITIONS = [
         }
 
         function setupMobileHandlers() {
-            const setVH = () => {
-                setAppHeight();
-            };
-            setVH();
-            window.addEventListener('resize', setVH);
-            window.addEventListener('orientationchange', () => {
-                setTimeout(setVH, 100);
-            });
-            
-            if (window.visualViewport) {
-                window.visualViewport.addEventListener('resize', () => {
-                    setAppHeight();
-                });
-            }
-            
             forceShowInput();
             setupDragAndDrop();
             // initSidebarProfileDrag(); // отключено — отказ от drag профиля
+            
+            // scrollIntoView при фокусе на поле ввода — чтобы клавиатура не перекрывала
+            const msgInput = document.getElementById('messageInput');
+            if (msgInput) {
+                msgInput.addEventListener('focusin', function() {
+                    setTimeout(() => {
+                        this.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+                    }, 0);
+                });
+            }
         }
 
         function setupDragAndDrop() {
