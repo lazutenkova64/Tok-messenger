@@ -2529,6 +2529,15 @@
 
                         if (!messages[chatId]) messages[chatId] = [];
                         const exists = messages[chatId].some(m => m.id === msg.id);
+                        if (exists) {
+                            // Обновляем audio/image для исходящих сообщений (race condition fix)
+                            const existing = messages[chatId].find(m => m.id === msg.id);
+                            if (existing && existing.sender === currentUser.id) {
+                                if (!existing.audio && msg.audio) existing.audio = msg.audio;
+                                if (!existing.image && msg.image) existing.image = msg.image;
+                                if (!existing.duration && msg.duration) existing.duration = msg.duration;
+                            }
+                        }
                         if (!exists) {
                             const sender = allUsers.find(u => u.id === msg.sender_id) || { username: 'Неизвестно', avatar: '👤', is_vip: false, is_admin: false };
                             
@@ -2621,6 +2630,14 @@
                         if (cutoff > 0 && msgTs <= cutoff) return;
 
                         const existingMsg = messages[chatId].find(m => m.id === msg.id);
+                        // Если сообщение уже есть, но без audio/image — обновляем поля
+                        if (existingMsg && (!existingMsg.audio && msg.audio) && existingMsg.sender === currentUser.id) {
+                            existingMsg.audio = msg.audio;
+                        }
+                        if (existingMsg && (!existingMsg.image && msg.image) && existingMsg.sender === currentUser.id) {
+                            existingMsg.image = msg.image;
+                        }
+
                         if (!existingMsg) {
                             const sender = allUsers.find(u => u.id === msg.sender_id) || { username: 'Неизвестно', avatar: '👤', is_vip: false, is_admin: false };
                         
