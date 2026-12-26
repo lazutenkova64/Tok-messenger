@@ -9300,14 +9300,14 @@ const CAPSULE_POSITIONS = [
         function toggleEmojiPicker() {
             const picker = document.getElementById('emojiPicker');
             if (picker.style.display === 'none') {
-                // Открываем — позиционируем над кнопкой emoji
-                const btn = document.querySelector('.emoji-toggle-btn');
-                if (btn) {
-                    const rect = btn.getBoundingClientRect();
+                // Открываем — позиционируем над панелью ввода (message-input-container)
+                const container = document.getElementById('messageInputContainer');
+                if (container) {
+                    const rect = container.getBoundingClientRect();
                     picker.style.display = 'flex';
-                    // Вычисляем позицию относительно viewport
-                    const pickerWidth = picker.offsetWidth || 360;
-                    const left = Math.min(Math.max(rect.left, 8), window.innerWidth - pickerWidth - 8);
+                    // Ширина и позиция — как у панели ввода
+                    picker.style.width = rect.width + 'px';
+                    const left = Math.min(Math.max(rect.left, 8), window.innerWidth - rect.width - 8);
                     picker.style.left = left + 'px';
                     picker.style.bottom = (window.innerHeight - rect.top + 8) + 'px';
                     picker.style.top = 'auto';
