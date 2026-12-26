@@ -4409,6 +4409,153 @@
             contextMenuMessageId = null;
         }
 
+        // ========== КОНТЕКСТНОЕ МЕНЮ ДЛЯ ЧАТОВ ==========
+        let chatContextMenuChatId = null;
+        let chatContextMenuChatType = null; // 'private', 'public', etc.
+
+        function openChatContextMenu(chatId, chatType, x, y) {
+            const menu = document.getElementById('chatContextMenu');
+            if (!menu) return;
+            
+            chatContextMenuChatId = chatId;
+            chatContextMenuChatType = chatType;
+            
+            // Обновляем метки
+            const unread = unreadCounts[chatId] || 0;
+            const markLabel = document.getElementById('chatCtxMarkLabel');
+            if (markLabel) {
+                markLabel.textContent = unread > 0 ? 'Отметить непрочитанным' : 'Отметить прочитанным';
+            }
+            
+            const isPinned = isChatPinned(chatId);
+            const pinLabel = document.getElementById('chatCtxPinLabel');
+            const pinIcon = document.getElementById('chatCtxPinIcon');
+            if (pinLabel) pinLabel.textContent = isPinned ? 'Открепить' : 'Закрепить';
+            if (pinIcon) pinIcon.textContent = isPinned ? '📌' : '📌';
+            
+            // Скрываем "Удалить чат" для публичных чатов
+            const deleteBtn = menu.querySelector('.chat-ctx-delete');
+            if (deleteBtn) {
+                deleteBtn.style.display = (chatType !== 'public') ? 'flex' : 'none';
+            }
+            
+            menu.style.display = 'block';
+            
+            // Позиционирование
+            const menuRect = menu.getBoundingClientRect();
+            let posX = x, posY = y;
+            if (posX + menuRect.width > window.innerWidth) posX = window.innerWidth - menuRect.width - 8;
+            if (posY + menuRect.height > window.innerHeight) posY = window.innerHeight - menuRect.height - 8;
+            if (posX < 8) posX = 8;
+            if (posY < 8) posY = 8;
+            menu.style.left = posX + 'px';
+            menu.style.top = posY + 'px';
+        }
+
+        function closeChatContextMenu() {
+            const menu = document.getElementById('chatContextMenu');
+            if (menu) menu.style.display = 'none';
+            chatContextMenuChatId = null;
+            chatContextMenuChatType = null;
+        }
+
+        async function handleChatContextAction(action) {
+            const chatId = chatContextMenuChatId;
+            if (!chatId) return;
+            
+            if (action === 'markRead') {
+                const unread = unreadCounts[chatId] || 0;
+                if (unread > 0) {
+                    // Отметить непрочитанным
+                    unreadCounts[chatId] = unread;
+                    localStorage.setItem(`unreadCounts_${currentUser.id}`, JSON.stringify(unreadCounts));
+                    updateUnreadCounts();
+                    updateAppBadge();
+                } else {
+                    // Отметить прочитанным
+                    unreadCounts[chatId] = 0;
+                    localStorage.setItem(`unreadCounts_${currentUser.id}`, JSON.stringify(unreadCounts));
+                    updateUnreadCounts();
+                    updateAppBadge();
+                }
+                updateChatsList();
+            } else if (action === 'togglePin') {
+                togglePinChat(chatId, { stopPropagation: () => {} });
+            } else if (action === 'delete') {
+                // Удалить чат (только у себя)
+                await deleteChatSelf(chatId);
+            }
+            
+            closeChatContextMenu();
+        }
+
+        async function deleteChatSelf(chatId) {
+            if (!currentUser) return;
+            
+            // Soft-delete: добавляем в locallyDeletedChats
+            locallyDeletedChats.add(chatId);
+            saveLocallyDeletedChats();
+            
+            // Убираем из списка
+            myChats = myChats.filter(c => c.id !== chatId);
+            localStorage.setItem(`myChats_${currentUser.id}`, JSON.stringify(myChats));
+            
+            // Чистим историю
+            delete messages[chatId];
+            delete unreadCounts[chatId];
+            
+            // Если текущий чат — переходим к списку
+            if (currentChat && currentChat.id === chatId) {
+                currentChat = null;
+                const container = document.getElementById('messagesContainer');
+                if (container) container.innerHTML = '';
+                updateUrlWithChat(null);
+                showSidebarOnMobile();
+                document.getElementById('currentChatName').innerHTML = 'Выберите чат';
+                const avatarHeader = document.getElementById('chatHeaderAvatar');
+                if (avatarHeader) {
+                    avatarHeader.style.backgroundImage = '';
+                    avatarHeader.textContent = '👤';
+                }
+                document.getElementById('chatStatus').innerHTML = '';
+                document.getElementById('callBtn').style.display = 'none';
+            }
+            
+            updateChatsList();
+            updateUnreadCounts();
+            updateAppBadge();
+        }
+
+        // Навешиваем обработчики контекстного меню на чаты
+        document.addEventListener('contextmenu', function(e) {
+            const chatItem = e.target.closest('.chat-item');
+            if (chatItem) {
+                e.preventDefault();
+                const chatId = chatItem.dataset.chatId;
+                const chatType = chatItem.dataset.chatType || '';
+                const isPublic = chatItem.dataset.isPublic === 'true';
+                
+                if (chatId) {
+                    openChatContextMenu(chatId, isPublic ? 'public' : chatType, e.clientX, e.clientY);
+                }
+            }
+        });
+
+        // Закрытие контекстного меню чата по клику вне
+        document.addEventListener('click', function(e) {
+            const menu = document.getElementById('chatContextMenu');
+            if (menu && menu.style.display === 'block' && !menu.contains(e.target)) {
+                closeChatContextMenu();
+            }
+        });
+
+        // Escape закрывает контекстное меню чата
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeChatContextMenu();
+            }
+        });
+
         function ctxAction(action, extra) {
             const messageId = contextMenuMessageId;
             const msg = messages[currentChat.id]?.find(m => m.id === messageId);
@@ -6319,19 +6466,15 @@
             const avatarText = avatarIsUrl ? '' : (safeAvatar || '👥');
             
             return `
-                <div class="chat-item ${currentChat?.id === chat.id ? 'active' : ''}" onclick='joinChat(${JSON.stringify(chat).replace(/'/g, "&apos;")})'>
+                <div class="chat-item ${currentChat?.id === chat.id ? 'active' : ''}" data-chat-id="${chat.id}" data-chat-type="${chat.type || ''}" data-is-public="${!!chat.is_public}" onclick='joinChat(${JSON.stringify(chat).replace(/'/g, "&apos;")})'>
                     <div class="chat-avatar" style="${avatarStyle} background-size: cover; background-position: center;">${avatarText}</div>
                     <div class="chat-details">
                         <div class="chat-name">
                             ${(chat.type === 'private' && chat.pair_key === `${currentUser.id}_${currentUser.id}`) 
-                                ? '<span class="pin-indicator" style="width:8px; height:8px; flex-shrink:0; margin-right:4px; display:inline-flex; align-items:center; justify-content:center; font-size:11px;">📌</span>' 
+                                ? '<span class="pin-indicator" style="width:8px; height:8px; flex-shrink:0; margin-right:4px; display:inline-flex; align-items:center; justify-content:center; font-size:11px;">⭐</span>' 
                                 : `<span class="status-dot ${statusClass}" style="width:8px; height:8px; flex-shrink:0; margin-right:4px;"></span>`}
                             ${escapeHtml(displayName)}
-                            ${isPinned ? '<span class="pin-icon">📌</span>' : ''}
                             ${chat.is_public ? '<span class="lock-icon">🌐</span>' : '<span class="lock-icon">🔒</span>'}
-                            ${(chat.type === 'private' && chat.pair_key === `${currentUser.id}_${currentUser.id}`) 
-                                ? '' 
-                                : `<button class="pin-chat-btn ${isPinned ? 'pinned' : ''}" onclick="togglePinChat('${chat.id}', event)">📌</button>`}
                         </div>
                         <div class="chat-last-row">
                             ${lastMessageDate ? `<span class="chat-last-date">${escapeHtml(lastMessageDate)}</span>` : ''}
@@ -9744,6 +9887,10 @@ const CAPSULE_POSITIONS = [
         window.closeUserProfileModal = closeUserProfileModal;
         window.toggleNotificationBell = toggleNotificationBell;
         window.togglePinChat = togglePinChat;
+        window.openChatContextMenu = openChatContextMenu;
+        window.closeChatContextMenu = closeChatContextMenu;
+        window.handleChatContextAction = handleChatContextAction;
+        window.deleteChatSelf = deleteChatSelf;
         window.sendMessage = sendMessage;
         window.toggleRecording = toggleRecording;
         window.toggleAudio = toggleAudio;
@@ -10328,6 +10475,19 @@ const CAPSULE_POSITIONS = [
                 <span style="font-size:18px;">🗑️</span> Удалить у всех
             </button>
         </div>
+    </div>
+
+    <!-- Контекстное меню для чатов (правый клик) -->
+    <div id="chatContextMenu" style="display:none; position:fixed; background: var(--bg-tertiary); border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); padding: 6px; z-index: 5000; min-width: 220px; border: 1px solid var(--border-color);">
+        <button class="chat-ctx-btn" onclick="handleChatContextAction('markRead')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
+            <span style="font-size:18px;">👁️</span> <span id="chatCtxMarkLabel">Отметить прочитанным</span>
+        </button>
+        <button class="chat-ctx-btn" onclick="handleChatContextAction('togglePin')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color:var(--text-primary); font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
+            <span style="font-size:18px;" id="chatCtxPinIcon">📌</span> <span id="chatCtxPinLabel">Открепить</span>
+        </button>
+        <button class="chat-ctx-btn chat-ctx-delete" onclick="handleChatContextAction('delete')" style="display:flex; align-items:center; gap:12px; width:100%; padding:10px 14px; background:none; border:none; color: #ff3b30; font-size:15px; cursor:pointer; text-align:left; border-radius:8px;">
+            <span style="font-size:18px;">🗑️</span> Удалить чат
+        </button>
     </div>
 
     <div class="modal" id="forwardModal" onclick="if (event.target === this) closeForwardModal();">

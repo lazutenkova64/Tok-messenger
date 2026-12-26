@@ -2534,6 +2534,17 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        /* Контекстное меню для чатов */
+        #chatContextMenu .chat-ctx-btn:hover {
+            background: rgba(255, 255, 255, 0.08) !important;
+        }
+        #chatContextMenu .chat-ctx-btn:active {
+            background: rgba(255, 255, 255, 0.12) !important;
+        }
+        #chatContextMenu .chat-ctx-delete:hover {
+            background: rgba(255, 59, 48, 0.15) !important;
+        }
+
 /* Reactions row — вплотную к bubble, footer сразу под реакциями */
 .reactions-row {
     position: relative;
