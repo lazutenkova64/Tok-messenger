@@ -510,7 +510,6 @@
                 <input type="file" id="imageInput" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
                 <div class="input-wrapper">
                     <div id="attachmentPreview" style="display: none; flex-shrink: 0; margin-right: 8px;"></div>
-                    <div class="emoji-picker" id="emojiPicker" style="display: none;"></div>
                     <textarea 
                         class="message-input" 
                         id="messageInput" 
@@ -526,6 +525,9 @@
             </div>
         </div>
     </div>
+
+    <!-- Emoji picker — на уровне app-container, не внутри chat-area (чтобы не обрезался overflow) -->
+    <div class="emoji-picker" id="emojiPicker" style="display: none;"></div>
 
     <div class="modal" id="createChatModal">
         <div class="modal-content">
@@ -9297,7 +9299,22 @@ const CAPSULE_POSITIONS = [
 
         function toggleEmojiPicker() {
             const picker = document.getElementById('emojiPicker');
-            picker.style.display = picker.style.display === 'none' ? 'flex' : 'none';
+            if (picker.style.display === 'none') {
+                // Открываем — позиционируем над кнопкой emoji
+                const btn = document.querySelector('.emoji-toggle-btn');
+                if (btn) {
+                    const rect = btn.getBoundingClientRect();
+                    picker.style.display = 'flex';
+                    // Вычисляем позицию относительно viewport
+                    const pickerWidth = picker.offsetWidth || 360;
+                    const left = Math.min(Math.max(rect.left, 8), window.innerWidth - pickerWidth - 8);
+                    picker.style.left = left + 'px';
+                    picker.style.bottom = (window.innerHeight - rect.top + 8) + 'px';
+                    picker.style.top = 'auto';
+                }
+            } else {
+                picker.style.display = 'none';
+            }
         }
 
         function populateEmojiPicker() {

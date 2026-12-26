@@ -1526,24 +1526,21 @@
         }
 
         .emoji-picker {
-            display: flex;
+            display: none;
             gap: 8px;
             padding: 12px;
             background-color: var(--bg-tertiary);
             border-radius: 30px;
             border: 1px solid var(--border-color);
-            margin-bottom: 8px;
             flex-wrap: wrap;
             justify-content: center;
             animation: slideDown 0.2s ease;
             max-height: 200px;
             overflow-y: auto;
-            position: absolute;
-            bottom: 100%;
-            left: 0;
-            right: 0;
-            z-index: 100;
+            position: fixed;
+            z-index: 10000;
             box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.3);
+            pointer-events: auto;
         }
 
         @keyframes slideDown {
