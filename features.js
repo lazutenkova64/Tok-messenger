@@ -867,6 +867,7 @@ function showSidebarPanel(panelName) {
     const settingsPanel = document.getElementById('settingsPanel');
     const helpPanel = document.getElementById('helpPanel');
     const supportRequestsPanel = document.getElementById('supportRequestsPanel');
+    const mySupportRequestsPanel = document.getElementById('mySupportRequestsPanel');
     const searchBar = document.querySelector('.search-bar');
     const helpBtn = document.getElementById('helpBtn');
     
@@ -876,6 +877,7 @@ function showSidebarPanel(panelName) {
     if (settingsPanel) settingsPanel.classList.remove('active');
     if (helpPanel) helpPanel.classList.remove('active');
     if (supportRequestsPanel) supportRequestsPanel.classList.remove('active');
+    if (mySupportRequestsPanel) mySupportRequestsPanel.classList.remove('active');
     if (searchBar) searchBar.style.display = 'none';
     if (helpBtn) helpBtn.style.display = 'none';
     
@@ -897,6 +899,9 @@ function showSidebarPanel(panelName) {
             break;
         case 'support-requests':
             if (supportRequestsPanel) supportRequestsPanel.classList.add('active');
+            break;
+        case 'my-support-requests':
+            if (mySupportRequestsPanel) mySupportRequestsPanel.classList.add('active');
             break;
     }
     
@@ -942,6 +947,8 @@ function openHelpContactForm() {
     const formSuccess = document.getElementById('helpFormSuccess');
     const textarea = document.getElementById('helpFormTextarea');
     const topicSelect = document.getElementById('helpFormTopic');
+    const spamInfo = document.getElementById('spamLimitInfo');
+    const spamCount = document.getElementById('spamLimitCount');
     
     if (formSuccess) formSuccess.classList.remove('active');
     
@@ -950,6 +957,28 @@ function openHelpContactForm() {
         textarea.placeholder = 'Опишите вашу проблему или вопрос...';
         updateHelpFormCounter();
     }
+    if (topicSelect) topicSelect.selectedIndex = 0;
+    
+    // Show spam limit info
+    if (currentUser && spamInfo && spamCount) {
+        db.from('support_requests')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', currentUser.id)
+            .then(({ count }) => {
+                const todayCount = count || 0;
+                spamCount.textContent = todayCount;
+                spamInfo.style.display = 'block';
+            })
+            .catch(() => {
+                spamInfo.style.display = 'none';
+            });
+    }
+    
+    if (contactForm) {
+        contactForm.classList.add('active');
+        contactForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
     if (topicSelect) topicSelect.selectedIndex = 0;
     
     if (contactForm) {
@@ -1158,6 +1187,45 @@ async function submitHelpForm() {
         return;
     }
     
+    // Spam check: max 1 request per minute
+    const lastRequestTime = localStorage.getItem('lastSupportRequestTime');
+    if (lastRequestTime) {
+        const elapsed = Date.now() - parseInt(lastRequestTime);
+        if (elapsed < 60000) {
+            const remaining = Math.ceil((60000 - elapsed) / 1000);
+            if (formError) {
+                formError.textContent = `Подождите ${remaining} сек. перед отправкой нового обращения`;
+                formError.style.display = 'block';
+            }
+            return;
+        }
+    }
+    
+    // Spam check: max 20 requests per day
+    try {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const todayStr = today.toISOString();
+        
+        const { count, error: countError } = await db
+            .from('support_requests')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', currentUser.id)
+            .gte('created_at', todayStr);
+        
+        if (countError) {
+            console.warn('[support] count error:', countError);
+        } else if (count !== null && count >= 20) {
+            if (formError) {
+                formError.textContent = `Лимит обращений достигнут: ${count}/20 за сутки`;
+                formError.style.display = 'block';
+            }
+            return;
+        }
+    } catch (e) {
+        console.warn('[support] spam check error:', e);
+    }
+    
     // Block button during submission
     if (submitBtn) {
         submitBtn.disabled = true;
@@ -1172,7 +1240,7 @@ async function submitHelpForm() {
             if (url) photoUrls.push(url);
         }
         
-        // Build DB record — same pattern as dbMessage in sendMessage (lines 3959-3967)
+        // Build DB record
         const supportRecord = {
             topic: topic,
             text: text || null,
@@ -1184,7 +1252,7 @@ async function submitHelpForm() {
             status: 'new'
         };
         
-        // Insert via db-клиент (точно как sendMessage: db.from('messages').insert([dbMessage]).select())
+        // Insert via db-клиент
         const { data, error } = await db
             .from('support_requests')
             .insert([supportRecord])
@@ -1198,6 +1266,9 @@ async function submitHelpForm() {
             }
             return;
         }
+        
+        // Update spam counter
+        localStorage.setItem('lastSupportRequestTime', String(Date.now()));
         
         const request = data[0];
         console.log('[support] Обращение сохранено:', request);
@@ -1243,6 +1314,111 @@ async function submitHelpForm() {
 
 let supportRequestsData = [];
 let supportRequestsFilter = 'all'; // 'all' | 'new' | 'done'
+let supportRequestsSort = 'desc'; // 'desc' = newest first, 'asc' = oldest first
+
+// Delete confirmation widget state
+let pendingDeleteRequestId = null;
+
+/** Show delete confirmation widget (replaces confirm()) */
+function showDeleteConfirmWidget(requestId) {
+    // Remove existing widget
+    const existing = document.getElementById('deleteConfirmWidget');
+    if (existing) existing.remove();
+    
+    const overlay = document.createElement('div');
+    overlay.id = 'deleteConfirmWidget';
+    overlay.style.cssText = `
+        position:fixed;top:0;left:0;right:0;bottom:0;
+        background:rgba(0,0,0,0.7);z-index:200000;
+        display:flex;align-items:center;justify-content:center;
+        backdrop-filter:blur(4px);
+    `;
+    
+    const modal = document.createElement('div');
+    modal.style.cssText = `
+        background:rgba(30,30,30,0.98);border:1px solid rgba(255,255,255,0.15);
+        border-radius:16px;padding:24px;min-width:320px;max-width:400px;
+        box-shadow:0 16px 48px rgba(0,0,0,0.6);
+    `;
+    
+    modal.innerHTML = `
+        <div style="font-size:18px;font-weight:600;color:var(--text-primary);margin-bottom:12px;">
+            🗑 Удалить обращение?
+        </div>
+        <div style="font-size:14px;color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">
+            Это действие удалит обращение и все прикреплённые фото. Действие необратимо.
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button id="deleteCancelBtn" style="padding:10px 20px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;cursor:pointer;">
+                Отмена
+            </button>
+            <button id="deleteConfirmBtn" style="padding:10px 20px;border-radius:10px;border:none;background:var(--accent-red);color:#fff;font-size:14px;font-weight:600;cursor:pointer;">
+                Удалить
+            </button>
+        </div>
+    `;
+    
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+    
+    // Event handlers
+    document.getElementById('deleteCancelBtn').onclick = () => {
+        overlay.remove();
+        pendingDeleteRequestId = null;
+    };
+    
+    document.getElementById('deleteConfirmBtn').onclick = () => {
+        overlay.remove();
+        pendingDeleteRequestId = null;
+        confirmDeleteRequest(requestId);
+    };
+    
+    overlay.onclick = (e) => {
+        if (e.target === overlay) {
+            overlay.remove();
+            pendingDeleteRequestId = null;
+        }
+    };
+}
+
+/** Confirm delete request (called from widget) */
+async function confirmDeleteRequest(requestId) {
+    const request = supportRequestsData.find(r => r.id === requestId);
+    if (!request) return;
+    
+    try {
+        // Delete photos from Storage
+        if (request.photos && request.photos.length > 0) {
+            const paths = request.photos.map(url => {
+                try {
+                    const urlObj = new URL(url);
+                    return urlObj.pathname.replace(/^\//, '');
+                } catch { return null; }
+            }).filter(Boolean);
+            
+            if (paths.length > 0) {
+                await db.storage.from('chat-images').remove(paths).catch(e => console.warn('[support-requests] delete photos error:', e));
+            }
+        }
+        
+        // Delete from DB
+        await db.from('support_requests').delete().eq('id', requestId);
+        
+        // Remove from local data
+        supportRequestsData = supportRequestsData.filter(r => r.id !== requestId);
+        renderSupportRequests();
+        
+        // Update admin badge
+        if (typeof updateAdminBadge === 'function') {
+            updateAdminBadge();
+        }
+        
+        console.log('[support-requests] deleted via widget:', requestId);
+    } catch (e) {
+        console.error('[support-requests] delete error:', e);
+        alert('Ошибка при удалении обращения');
+    }
+}
 
 /** Clean up resolved requests older than 14 days */
 function cleanupOldResolvedRequests() {
@@ -1261,7 +1437,6 @@ function cleanupOldResolvedRequests() {
     
     oldDone.forEach(async (request) => {
         try {
-            // Delete photos from Storage
             if (request.photos && request.photos.length > 0) {
                 const paths = request.photos.map(url => {
                     try {
@@ -1275,14 +1450,12 @@ function cleanupOldResolvedRequests() {
                 }
             }
             
-            // Delete from DB
             await db.from('support_requests').delete().eq('id', request.id).catch(e => console.warn('[support-requests] db delete error:', e));
         } catch (e) {
             console.error('[support-requests] cleanup error:', e);
         }
     });
     
-    // Reload data
     loadSupportRequests();
 }
 
@@ -1294,7 +1467,7 @@ async function loadSupportRequests() {
         const { data, error } = await db
             .from('support_requests')
             .select('*')
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: supportRequestsSort === 'asc' });
         
         if (error) {
             console.warn('[support-requests] load error:', error);
@@ -1309,6 +1482,28 @@ async function loadSupportRequests() {
         renderSupportRequests();
     } catch (e) {
         console.warn('[support-requests] load exception:', e);
+    }
+}
+
+/** Load user's own support requests */
+async function loadMySupportRequests() {
+    if (!currentUser) return;
+    
+    try {
+        const { data, error } = await db
+            .from('support_requests')
+            .select('*')
+            .eq('user_id', currentUser.id)
+            .order('created_at', { ascending: false });
+        
+        if (error) {
+            console.warn('[my-requests] load error:', error);
+            return;
+        }
+        
+        renderMySupportRequests(data || []);
+    } catch (e) {
+        console.warn('[my-requests] load exception:', e);
     }
 }
 
@@ -1343,7 +1538,7 @@ function getStatusClass(status) {
     return classes[status] || '';
 }
 
-/** Render support requests list */
+/** Render support requests list (grouped by user) */
 function renderSupportRequests() {
     const container = document.getElementById('supportRequestsList');
     if (!container) return;
@@ -1355,7 +1550,6 @@ function renderSupportRequests() {
     } else if (supportRequestsFilter === 'done') {
         filtered = supportRequestsData.filter(r => r.status === 'done');
     } else if (supportRequestsFilter === 'all') {
-        // "Все" — все кроме решённых (done)
         filtered = supportRequestsData.filter(r => r.status !== 'done');
     }
     
@@ -1370,54 +1564,133 @@ function renderSupportRequests() {
         return;
     }
     
-    container.innerHTML = '';
+    // Group by user_id
+    const userGroups = {};
     filtered.forEach(request => {
-        const div = document.createElement('div');
-        div.className = 'support-request-item';
-        div.dataset.id = request.id;
+        const key = request.user_id;
+        if (!userGroups[key]) {
+            userGroups[key] = {
+                user_id: request.user_id,
+                username: request.username,
+                handle: request.handle,
+                email: request.email,
+                requests: []
+            };
+        }
+        userGroups[key].requests.push(request);
+    });
+    
+    container.innerHTML = '';
+    
+    Object.values(userGroups).forEach(group => {
+        const groupDiv = document.createElement('div');
+        groupDiv.className = 'support-user-group';
         
-        const timeStr = request.created_at 
-            ? new Date(request.created_at).toLocaleString('ru-RU', { 
-                day: '2-digit', month: '2-digit', year: 'numeric', 
-                hour: '2-digit', minute: '2-digit' 
-            }) : '';
-        
-        const photosHtml = (request.photos && request.photos.length > 0)
-            ? `<div class="support-request-photos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-                    ${request.photos.map((url, i) => 
-                        `<img src="${url}" class="support-request-photo-thumb" onclick="openSupportPhotoViewer('${url}')" alt="Фото ${i+1}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">`
-                    ).join('')}
-               </div>`
+        const totalReqs = group.requests.length;
+        const newReqs = group.requests.filter(r => r.status === 'new').length;
+        const latestTime = group.requests
+            .map(r => r.created_at ? new Date(r.created_at).getTime() : 0)
+            .reduce((a, b) => Math.max(a, b), 0);
+        const latestTimeStr = latestTime > 0 
+            ? new Date(latestTime).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
             : '';
         
-        const textHtml = request.text 
-            ? `<div class="support-request-text" style="margin:8px 0;padding:10px;background:rgba(255,255,255,0.04);border-radius:8px;font-size:14px;line-height:1.5;white-space:pre-wrap;max-height:150px;overflow-y:auto;">${escapeHtml(request.text)}</div>`
-            : '';
-        
-        div.innerHTML = `
-            <div class="support-request-header">
-                <div class="support-request-meta">
-                    <span class="support-request-topic">${getTopicLabel(request.topic)}</span>
-                    <span class="support-request-status ${getStatusClass(request.status)}" onclick="cycleSupportRequestStatus(${request.id})" style="cursor:pointer;" title="Нажмите для смены статуса">${getStatusLabel(request.status)}</span>
+        let html = `
+            <div class="support-group-header" onclick="toggleGroup(this)" style="cursor:pointer;">
+                <div class="support-group-user-info">
+                    <span class="support-group-avatar">👤</span>
+                    <div>
+                        <div class="support-group-name">${escapeHtml(group.username)} <span style="color:var(--text-secondary);font-weight:400;">@${escapeHtml(group.handle)}</span></div>
+                        <div class="support-group-meta">
+                            <span>${totalReqs} ${getRequestsWord(totalReqs)}</span>
+                            ${newReqs > 0 ? `<span style="color:var(--accent-red);margin-left:8px;">${newReqs} новых</span>` : ''}
+                            <span style="margin-left:auto;font-size:11px;color:var(--text-secondary);">${latestTimeStr}</span>
+                        </div>
+                    </div>
+                    <span class="support-group-arrow" style="margin-left:auto;font-size:12px;transition:transform 0.2s;">▼</span>
                 </div>
-                <span class="support-request-time" style="font-size:11px;color:var(--text-secondary);">${timeStr}</span>
             </div>
-            ${textHtml}
-            ${photosHtml}
-            <div class="support-request-user" style="margin-top:8px;font-size:13px;color:var(--text-secondary);">
-                <span>👤 ${escapeHtml(request.username)} (@${escapeHtml(request.handle)})</span>
-                ${request.email ? `<span style="margin-left:8px;">📧 ${escapeHtml(request.email)}</span>` : ''}
-            </div>
+            <div class="support-group-requests" style="display:none;margin-top:8px;">
         `;
         
-        // Context menu on right click
-        div.addEventListener('contextmenu', (e) => {
-            e.preventDefault();
-            showSupportRequestContextMenu(e, request);
+        group.requests.forEach(request => {
+            const timeStr = request.created_at 
+                ? new Date(request.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                : '';
+            
+            const photosHtml = (request.photos && request.photos.length > 0)
+                ? `<div class="support-request-photos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                        ${request.photos.map((url, i) => 
+                            `<img src="${url}" class="support-request-photo-thumb" onclick="openSupportPhotoViewer('${url}')" alt="Фото ${i+1}" style="width:60px;height:60px;object-fit:cover;border-radius:8px;cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">`
+                        ).join('')}
+                   </div>`
+                : '';
+            
+            const textHtml = request.text 
+                ? `<div style="padding:10px;background:rgba(255,255,255,0.04);border-radius:8px;font-size:14px;line-height:1.5;white-space:pre-wrap;max-height:120px;overflow-y:auto;">${escapeHtml(request.text)}</div>`
+                : '';
+            
+            const adminReplyHtml = request.admin_reply
+                ? `<div class="admin-reply-box" style="margin-top:8px;padding:10px;background:rgba(0,122,255,0.1);border:1px solid rgba(0,122,255,0.3);border-radius:8px;font-size:13px;line-height:1.5;">
+                        <div style="font-size:11px;color:var(--accent-blue);margin-bottom:4px;font-weight:600;">💬 Ответ администратора</div>
+                        ${escapeHtml(request.admin_reply)}
+                   </div>`
+                : '';
+            
+            html += `
+                <div class="support-request-item" data-id="${request.id}" style="margin-top:6px;">
+                    <div class="support-request-header">
+                        <span class="support-request-topic">${getTopicLabel(request.topic)}</span>
+                        <span class="support-request-status ${getStatusClass(request.status)}" onclick="event.stopPropagation();cycleSupportRequestStatus(${request.id})" style="cursor:pointer;" title="Нажмите для смены статуса">${getStatusLabel(request.status)}</span>
+                        <span class="support-request-time" style="font-size:11px;color:var(--text-secondary);margin-left:auto;">${timeStr}</span>
+                    </div>
+                    ${textHtml}
+                    ${photosHtml}
+                    ${adminReplyHtml}
+                </div>
+            `;
         });
         
-        container.appendChild(div);
+        html += '</div>';
+        groupDiv.innerHTML = html;
+        
+        // Context menu on right click (on group header)
+        const header = groupDiv.querySelector('.support-group-header');
+        header.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            // Show context for first request in group
+            if (group.requests.length > 0) {
+                showSupportRequestContextMenu(e, group.requests[0]);
+            }
+        });
+        
+        container.appendChild(groupDiv);
     });
+}
+
+/** Toggle group expand/collapse */
+function toggleGroup(headerEl) {
+    const groupDiv = headerEl.closest('.support-user-group');
+    const requestsContainer = groupDiv.querySelector('.support-group-requests');
+    const arrow = headerEl.querySelector('.support-group-arrow');
+    
+    if (requestsContainer.style.display === 'none') {
+        requestsContainer.style.display = 'block';
+        arrow.style.transform = 'rotate(180deg)';
+    } else {
+        requestsContainer.style.display = 'none';
+        arrow.style.transform = 'rotate(0deg)';
+    }
+}
+
+/** Get plural form for requests count */
+function getRequestsWord(count) {
+    const lastDigit = count % 10;
+    const lastTwoDigits = count % 100;
+    if (lastTwoDigits >= 11 && lastTwoDigits <= 19) return 'обращений';
+    if (lastDigit === 1) return 'обращение';
+    if (lastDigit >= 2 && lastDigit <= 4) return 'обращения';
+    return 'обращений';
 }
 
 /** Cycle support request status: new → in_progress → done → new */
@@ -1446,58 +1719,9 @@ async function cycleSupportRequestStatus(requestId) {
     }
 }
 
-/** Delete support request + photos from Storage */
-async function deleteSupportRequest(requestId) {
-    const request = supportRequestsData.find(r => r.id === requestId);
-    if (!request) return;
-    
-    if (!confirm('Удалить обращение и все прикреплённые фото?')) return;
-    
-    try {
-        // Delete photos from Storage
-        if (request.photos && request.photos.length > 0) {
-            const paths = request.photos.map(url => {
-                try {
-                    const urlObj = new URL(url);
-                    const path = urlObj.pathname.replace(/^\//, '');
-                    return path;
-                } catch {
-                    return null;
-                }
-            }).filter(Boolean);
-            
-            if (paths.length > 0) {
-                const { error: storageError } = await db.storage
-                    .from('chat-images')
-                    .remove(paths);
-                if (storageError) {
-                    console.warn('[support-requests] delete photos error:', storageError);
-                }
-            }
-        }
-        
-        // Delete the request from DB
-        const { error: dbError } = await db
-            .from('support_requests')
-            .delete()
-            .eq('id', requestId);
-        
-        if (dbError) throw dbError;
-        
-        // Remove from local data
-        supportRequestsData = supportRequestsData.filter(r => r.id !== requestId);
-        renderSupportRequests();
-        
-        // Update admin badge
-        if (typeof updateAdminBadge === 'function') {
-            updateAdminBadge();
-        }
-        
-        console.log('[support-requests] deleted:', requestId);
-    } catch (e) {
-        console.error('[support-requests] delete error:', e);
-        alert('Ошибка при удалении обращения');
-    }
+/** Delete support request — triggers widget */
+function deleteSupportRequest(requestId) {
+    showDeleteConfirmWidget(requestId);
 }
 
 /** Show context menu for support request (right click) */
@@ -1516,7 +1740,7 @@ function showSupportRequestContextMenu(event, request) {
         border:1px solid rgba(255,255,255,0.15);
         border-radius:12px;
         padding:6px;
-        min-width:180px;
+        min-width:200px;
         z-index:100002;
         backdrop-filter:blur(20px);
         box-shadow:0 8px 32px rgba(0,0,0,0.5);
@@ -1550,6 +1774,22 @@ function showSupportRequestContextMenu(event, request) {
         menu.appendChild(btn);
     });
     
+    // Admin reply option
+    const replyBtn = document.createElement('button');
+    replyBtn.style.cssText = `
+        display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+        color:var(--accent-blue);font-size:14px;text-align:left;cursor:pointer;
+        border-radius:8px;transition:background 0.2s;margin-top:2px;
+    `;
+    replyBtn.textContent = '💬 Ответить';
+    replyBtn.onmouseover = () => replyBtn.style.background = 'rgba(0,122,255,0.15)';
+    replyBtn.onmouseout = () => replyBtn.style.background = 'transparent';
+    replyBtn.onclick = () => {
+        menu.remove();
+        showAdminReplyWidget(request.id);
+    };
+    menu.appendChild(replyBtn);
+    
     // Delete option
     const deleteBtn = document.createElement('button');
     deleteBtn.style.cssText = `
@@ -1578,6 +1818,88 @@ function showSupportRequestContextMenu(event, request) {
         };
         document.addEventListener('click', handler);
     }, 10);
+}
+
+/** Show admin reply widget */
+function showAdminReplyWidget(requestId) {
+    const request = supportRequestsData.find(r => r.id === requestId);
+    if (!request) return;
+    
+    // Remove existing widget
+    const existing = document.getElementById('adminReplyWidget');
+    if (existing) existing.remove();
+    
+    const overlay = document.createElement('div');
+    overlay.id = 'adminReplyWidget';
+    overlay.style.cssText = `
+        position:fixed;top:0;left:0;right:0;bottom:0;
+        background:rgba(0,0,0,0.7);z-index:200000;
+        display:flex;align-items:center;justify-content:center;
+        backdrop-filter:blur(4px);
+    `;
+    
+    const modal = document.createElement('div');
+    modal.style.cssText = `
+        background:rgba(30,30,30,0.98);border:1px solid rgba(255,255,255,0.15);
+        border-radius:16px;padding:24px;min-width:380px;max-width:480px;
+        box-shadow:0 16px 48px rgba(0,0,0,0.6);
+    `;
+    
+    const currentReply = request.admin_reply || '';
+    
+    modal.innerHTML = `
+        <div style="font-size:18px;font-weight:600;color:var(--text-primary);margin-bottom:4px;">
+            💬 Ответ на обращение
+        </div>
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
+            ${escapeHtml(request.username)} (@${escapeHtml(request.handle)}) — ${getTopicLabel(request.topic)}
+        </div>
+        <textarea id="adminReplyTextarea" placeholder="Введите ответ..." maxlength="1000" style="width:100%;height:120px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box;">${escapeHtml(currentReply)}</textarea>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;">
+            <button id="replyCancelBtn" style="padding:10px 20px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;cursor:pointer;">
+                Отмена
+            </button>
+            <button id="replySendBtn" style="padding:10px 20px;border-radius:10px;border:none;background:var(--accent-blue);color:#fff;font-size:14px;font-weight:600;cursor:pointer;">
+                Отправить
+            </button>
+        </div>
+    `;
+    
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+    
+    document.getElementById('replyCancelBtn').onclick = () => {
+        overlay.remove();
+    };
+    
+    document.getElementById('replySendBtn').onclick = async () => {
+        const replyText = document.getElementById('adminReplyTextarea').value.trim();
+        if (!replyText) return;
+        
+        try {
+            const { error } = await db
+                .from('support_requests')
+                .update({ admin_reply: replyText })
+                .eq('id', requestId);
+            
+            if (error) throw error;
+            
+            const req = supportRequestsData.find(r => r.id === requestId);
+            if (req) req.admin_reply = replyText;
+            
+            renderSupportRequests();
+            console.log('[support-requests] admin reply sent:', requestId);
+        } catch (e) {
+            console.error('[support-requests] reply error:', e);
+            alert('Ошибка при отправке ответа');
+        }
+        
+        overlay.remove();
+    };
+    
+    overlay.onclick = (e) => {
+        if (e.target === overlay) overlay.remove();
+    };
 }
 
 /** Change support request status */
@@ -1617,12 +1939,17 @@ function filterSupportRequests(filter) {
     renderSupportRequests();
 }
 
+/** Toggle sort order: newest first / oldest first */
+function toggleSupportRequestsSort() {
+    supportRequestsSort = supportRequestsSort === 'desc' ? 'asc' : 'desc';
+    loadSupportRequests();
+}
+
 /** Open support photo in media viewer (with zoom/pan) */
 function openSupportPhotoViewer(url) {
     if (typeof openMedia === 'function') {
         openMedia(url);
     } else {
-        // Fallback: open in new tab
         window.open(url, '_blank');
     }
 }
@@ -1637,6 +1964,58 @@ function openSupportRequestsPanel() {
 
 /** Close support requests panel */
 function closeSupportRequestsPanel() {
+    showSidebarPanel('support');
+}
+
+/** Render user's own support requests */
+function renderMySupportRequests(requests) {
+    const container = document.getElementById('mySupportRequestsList');
+    if (!container) return;
+    
+    if (requests.length === 0) {
+        container.innerHTML = '<div class="empty-state">У вас пока нет обращений</div>';
+        return;
+    }
+    
+    container.innerHTML = '';
+    requests.forEach(request => {
+        const div = document.createElement('div');
+        div.className = 'my-support-request-item';
+        
+        const timeStr = request.created_at 
+            ? new Date(request.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+            : '';
+        
+        const adminReplyHtml = request.admin_reply
+            ? `<div class="admin-reply-box" style="margin-top:8px;padding:10px;background:rgba(0,122,255,0.1);border:1px solid rgba(0,122,255,0.3);border-radius:8px;font-size:13px;line-height:1.5;">
+                    <div style="font-size:11px;color:var(--accent-blue);margin-bottom:4px;font-weight:600;">💬 Ответ администратора</div>
+                    ${escapeHtml(request.admin_reply)}
+               </div>`
+            : '';
+        
+        div.innerHTML = `
+            <div class="my-request-header">
+                <span class="my-request-topic">${getTopicLabel(request.topic)}</span>
+                <span class="my-request-status ${getStatusClass(request.status)}">${getStatusLabel(request.status)}</span>
+                <span class="my-request-time" style="font-size:11px;color:var(--text-secondary);margin-left:auto;">${timeStr}</span>
+            </div>
+            ${request.text ? `<div style="padding:8px 0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeHtml(request.text)}</div>` : ''}
+            ${adminReplyHtml}
+        `;
+        
+        container.appendChild(div);
+    });
+}
+
+/** Open user's own requests panel */
+function openMySupportRequestsPanel() {
+    if (!currentUser) return;
+    showSidebarPanel('my-support-requests');
+    loadMySupportRequests();
+}
+
+/** Close user's requests panel */
+function closeMySupportRequestsPanel() {
     showSidebarPanel('support');
 }
 
@@ -1660,12 +2039,24 @@ window.uploadSupportPhoto = uploadSupportPhoto;
 window.loadSupportRequests = loadSupportRequests;
 window.cycleSupportRequestStatus = cycleSupportRequestStatus;
 window.deleteSupportRequest = deleteSupportRequest;
+window.showDeleteConfirmWidget = showDeleteConfirmWidget;
+window.confirmDeleteRequest = confirmDeleteRequest;
+window.showAdminReplyWidget = showAdminReplyWidget;
 window.openSupportPhotoViewer = openSupportPhotoViewer;
 window.showSupportRequestContextMenu = showSupportRequestContextMenu;
 window.changeRequestStatus = changeRequestStatus;
 window.filterSupportRequests = filterSupportRequests;
+window.toggleSupportRequestsSort = toggleSupportRequestsSort;
 window.openSupportRequestsPanel = openSupportRequestsPanel;
 window.closeSupportRequestsPanel = closeSupportRequestsPanel;
+window.toggleGroup = toggleGroup;
+window.getRequestsWord = getRequestsWord;
+
+// User my requests
+window.loadMySupportRequests = loadMySupportRequests;
+window.renderMySupportRequests = renderMySupportRequests;
+window.openMySupportRequestsPanel = openMySupportRequestsPanel;
+window.closeMySupportRequestsPanel = closeMySupportRequestsPanel;
 
 // Periodic cleanup of old resolved requests (every 5 minutes)
 setInterval(() => {
