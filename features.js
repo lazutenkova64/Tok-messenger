@@ -1242,7 +1242,49 @@ async function submitHelpForm() {
 // ========== SUPPORT REQUESTS (ADMIN PANEL) ==========
 
 let supportRequestsData = [];
-let supportRequestsFilter = 'all'; // 'all' | 'new'
+let supportRequestsFilter = 'all'; // 'all' | 'new' | 'done'
+
+/** Clean up resolved requests older than 14 days */
+function cleanupOldResolvedRequests() {
+    if (!currentUser || !currentUser.is_admin) return;
+    
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 14);
+    
+    const oldDone = supportRequestsData.filter(r => 
+        r.status === 'done' && r.created_at && new Date(r.created_at) < cutoff
+    );
+    
+    if (oldDone.length === 0) return;
+    
+    console.log('[support-requests] Cleaning up', oldDone.length, 'old resolved requests');
+    
+    oldDone.forEach(async (request) => {
+        try {
+            // Delete photos from Storage
+            if (request.photos && request.photos.length > 0) {
+                const paths = request.photos.map(url => {
+                    try {
+                        const urlObj = new URL(url);
+                        return urlObj.pathname.replace(/^\//, '');
+                    } catch { return null; }
+                }).filter(Boolean);
+                
+                if (paths.length > 0) {
+                    await db.storage.from('chat-images').remove(paths).catch(e => console.warn('[support-requests] storage delete error:', e));
+                }
+            }
+            
+            // Delete from DB
+            await db.from('support_requests').delete().eq('id', request.id).catch(e => console.warn('[support-requests] db delete error:', e));
+        } catch (e) {
+            console.error('[support-requests] cleanup error:', e);
+        }
+    });
+    
+    // Reload data
+    loadSupportRequests();
+}
 
 /** Load all support requests from Supabase */
 async function loadSupportRequests() {
@@ -1260,6 +1302,10 @@ async function loadSupportRequests() {
         }
         
         supportRequestsData = data || [];
+        
+        // Cleanup old resolved requests
+        cleanupOldResolvedRequests();
+        
         renderSupportRequests();
     } catch (e) {
         console.warn('[support-requests] load exception:', e);
@@ -1306,6 +1352,8 @@ function renderSupportRequests() {
     let filtered = supportRequestsData;
     if (supportRequestsFilter === 'new') {
         filtered = supportRequestsData.filter(r => r.status === 'new');
+    } else if (supportRequestsFilter === 'done') {
+        filtered = supportRequestsData.filter(r => r.status === 'done');
     }
     
     if (filtered.length === 0) {
@@ -1328,7 +1376,7 @@ function renderSupportRequests() {
         const photosHtml = (request.photos && request.photos.length > 0)
             ? `<div class="support-request-photos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
                     ${request.photos.map((url, i) => 
-                        `<img src="${url}" class="support-request-photo-thumb" onclick="openSupportRequestLightbox('${url}')" alt="Фото ${i+1}" style="width:60px;height:60px;object-fit:cover;border-radius:8px;cursor:pointer;">`
+                        `<img src="${url}" class="support-request-photo-thumb" onclick="openSupportRequestLightbox('${url}')" alt="Фото ${i+1}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">`
                     ).join('')}
                </div>`
             : '';
@@ -1352,10 +1400,15 @@ function renderSupportRequests() {
             ${photosHtml}
             <div class="support-request-user" style="margin-top:8px;font-size:13px;color:var(--text-secondary);">
                 <span>👤 ${escapeHtml(request.username)} (@${escapeHtml(request.handle)})</span>
-                ${request.telegram ? `<span style="margin-left:8px;">📱 ${escapeHtml(request.telegram)}</span>` : ''}
                 ${request.email ? `<span style="margin-left:8px;">📧 ${escapeHtml(request.email)}</span>` : ''}
             </div>
         `;
+        
+        // Context menu on right click
+        div.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            showSupportRequestContextMenu(e, request);
+        });
         
         container.appendChild(div);
     });
@@ -1447,7 +1500,138 @@ function openSupportRequestLightbox(src) {
     const img = document.getElementById('supportRequestLightboxImg');
     if (!lightbox) return;
     if (img) img.src = src;
-    lightbox.classList.add('active');
+    lightbox.style.display = 'flex';
+}
+
+/** Close support request lightbox */
+function closeSupportRequestLightbox() {
+    const lightbox = document.getElementById('supportRequestLightbox');
+    if (!lightbox) return;
+    lightbox.style.display = 'none';
+}
+
+/** Handle lightbox background click (close when clicking outside image) */
+function handleLightboxBackgroundClick(event) {
+    if (event.target.id === 'supportRequestLightbox') {
+        closeSupportRequestLightbox();
+    }
+}
+
+/** Download support photo */
+function downloadSupportPhoto(event) {
+    event.stopPropagation();
+    const img = document.getElementById('supportRequestLightboxImg');
+    if (!img || !img.src) return;
+    
+    const link = document.createElement('a');
+    link.href = img.src;
+    link.download = 'support-photo-' + Date.now() + '.jpg';
+    link.target = '_blank';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+/** Show context menu for support request (right click) */
+function showSupportRequestContextMenu(event, request) {
+    // Remove existing context menu
+    const existing = document.querySelector('.support-context-menu');
+    if (existing) existing.remove();
+    
+    const menu = document.createElement('div');
+    menu.className = 'support-context-menu';
+    menu.style.cssText = `
+        position:fixed;
+        left:${event.clientX}px;
+        top:${event.clientY}px;
+        background:rgba(30,30,30,0.98);
+        border:1px solid rgba(255,255,255,0.15);
+        border-radius:12px;
+        padding:6px;
+        min-width:180px;
+        z-index:100002;
+        backdrop-filter:blur(20px);
+        box-shadow:0 8px 32px rgba(0,0,0,0.5);
+    `;
+    
+    const statusOptions = [
+        { status: 'new', label: '🔴 Новый', action: () => changeRequestStatus(request.id, 'new') },
+        { status: 'in_progress', label: '🟡 В работе', action: () => changeRequestStatus(request.id, 'in_progress') },
+        { status: 'done', label: '🟢 Решённые', action: () => changeRequestStatus(request.id, 'done') }
+    ];
+    
+    statusOptions.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.style.cssText = `
+            display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+            color:var(--text-primary);font-size:14px;text-align:left;cursor:pointer;
+            border-radius:8px;transition:background 0.2s;white-space:nowrap;
+        `;
+        btn.textContent = opt.label;
+        if (request.status === opt.status) {
+            btn.style.background = 'rgba(255,255,255,0.1)';
+        }
+        btn.onmouseover = () => btn.style.background = 'rgba(255,255,255,0.08)';
+        btn.onmouseout = () => {
+            if (request.status !== opt.status) btn.style.background = 'transparent';
+        };
+        btn.onclick = () => {
+            menu.remove();
+            opt.action();
+        };
+        menu.appendChild(btn);
+    });
+    
+    // Delete option
+    const deleteBtn = document.createElement('button');
+    deleteBtn.style.cssText = `
+        display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+        color:var(--accent-red);font-size:14px;text-align:left;cursor:pointer;
+        border-radius:8px;transition:background 0.2s;margin-top:4px;border-top:1px solid rgba(255,255,255,0.1);
+    `;
+    deleteBtn.textContent = '🗑 Удалить обращение';
+    deleteBtn.onmouseover = () => deleteBtn.style.background = 'rgba(255,80,80,0.15)';
+    deleteBtn.onmouseout = () => deleteBtn.style.background = 'transparent';
+    deleteBtn.onclick = () => {
+        menu.remove();
+        deleteSupportRequest(request.id);
+    };
+    menu.appendChild(deleteBtn);
+    
+    document.body.appendChild(menu);
+    
+    // Close on click outside
+    setTimeout(() => {
+        const handler = (e) => {
+            if (!menu.contains(e.target)) {
+                menu.remove();
+                document.removeEventListener('click', handler);
+            }
+        };
+        document.addEventListener('click', handler);
+    }, 10);
+}
+
+/** Change support request status */
+async function changeRequestStatus(requestId, newStatus) {
+    const request = supportRequestsData.find(r => r.id === requestId);
+    if (!request) return;
+    
+    try {
+        const { error } = await db
+            .from('support_requests')
+            .update({ status: newStatus })
+            .eq('id', requestId);
+        
+        if (error) throw error;
+        
+        request.status = newStatus;
+        renderSupportRequests();
+        console.log('[support-requests] status changed:', requestId, '→', newStatus);
+    } catch (e) {
+        console.error('[support-requests] status update error:', e);
+        alert('Ошибка при обновлении статуса');
+    }
 }
 
 /** Filter support requests by status */
@@ -1499,6 +1683,18 @@ window.loadSupportRequests = loadSupportRequests;
 window.cycleSupportRequestStatus = cycleSupportRequestStatus;
 window.deleteSupportRequest = deleteSupportRequest;
 window.openSupportRequestLightbox = openSupportRequestLightbox;
+window.closeSupportRequestLightbox = closeSupportRequestLightbox;
+window.downloadSupportPhoto = downloadSupportPhoto;
+window.handleLightboxBackgroundClick = handleLightboxBackgroundClick;
+window.showSupportRequestContextMenu = showSupportRequestContextMenu;
+window.changeRequestStatus = changeRequestStatus;
 window.filterSupportRequests = filterSupportRequests;
 window.openSupportRequestsPanel = openSupportRequestsPanel;
 window.closeSupportRequestsPanel = closeSupportRequestsPanel;
+
+// Periodic cleanup of old resolved requests (every 5 minutes)
+setInterval(() => {
+    if (currentUser && currentUser.is_admin) {
+        cleanupOldResolvedRequests();
+    }
+}, 5 * 60 * 1000);

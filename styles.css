@@ -3919,3 +3919,17 @@
     background: rgba(255, 69, 58, 0.15) !important;
 }
 
+/* Context menu for support requests */
+.support-context-menu button {
+    font-family: inherit;
+}
+.support-context-menu button:hover {
+    color: var(--text-primary) !important;
+}
+
+/* Lightbox buttons */
+.lightbox-close-btn:hover,
+.lightbox-download-btn:hover {
+    background: rgba(255, 255, 255, 0.25) !important;
+}
+
