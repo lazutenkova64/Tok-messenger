@@ -1135,7 +1135,7 @@ async function uploadSupportPhoto(blob, index) {
     return urlData ? urlData.publicUrl : null;
 }
 
-/** Submit help form — saves to Supabase support_requests table via direct fetch */
+/** Submit help form — saves to Supabase support_requests table (same pattern as sendMessage) */
 async function submitHelpForm() {
     const textarea = document.getElementById('helpFormTextarea');
     const topicSelect = document.getElementById('helpFormTopic');
@@ -1165,64 +1165,43 @@ async function submitHelpForm() {
     }
     
     try {
-        // Upload photos to Storage
+        // Upload photos to Storage (same as sendMessage → sendImageMessage)
         const photoUrls = [];
         for (let i = 0; i < helpFormFiles.length; i++) {
             const url = await uploadSupportPhoto(helpFormFiles[i].file, i);
             if (url) photoUrls.push(url);
         }
         
-        // Build request body — only columns that exist in the table
-        const body = [{
+        // Build DB record — same pattern as dbMessage in sendMessage (lines 3959-3967)
+        const supportRecord = {
             topic: topic,
             text: text || null,
             telegram: null,
             photos: photoUrls,
-            user_id: currentUser ? currentUser.id : null,
-            username: currentUser ? currentUser.name : 'Аноним',
-            handle: currentUser ? (currentUser.handle || '') : '',
-            email: currentUser ? (currentUser.email || null) : null,
+            user_id: currentUser.id,
+            username: currentUser.name,
+            handle: currentUser.handle || '',
+            email: currentUser.email || null,
             status: 'new'
-        }];
-        
-        // Direct fetch to Supabase REST API via proxy
-        // Use anon key ONLY in apikey header — publishable keys are NOT JWTs, don't put in Authorization
-        const DB_URL = 'https://tok-proxy2-k1lame.msk1.amvera.tech';
-        const DB_ANON_KEY = 'sb_publishable_nuCZ7nbXGaseOjl8VIsKpA_-o1MEZlY';
-        
-        // URL: add apikey in query (like working GET) — proxy may strip apikey from POST headers
-        const url = DB_URL + '/rest/v1/support_requests?apikey=' + encodeURIComponent(DB_ANON_KEY);
-        
-        const headers = {
-            'Content-Type': 'application/json',
-            'apikey': DB_ANON_KEY,
-            'Prefer': 'return=representation'
         };
         
-        console.log('[support] INSERT support_requests');
-        console.log('[support] URL:', url);
-        console.log('[support] Headers:', JSON.stringify(headers));
-        console.log('[support] Body:', JSON.stringify(body));
+        // Insert via db-клиент (точно как sendMessage: db.from('messages').insert([dbMessage]).select())
+        const { data, error } = await db
+            .from('support_requests')
+            .insert([supportRecord])
+            .select();
         
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: headers,
-            body: JSON.stringify(body)
-        });
-        
-        const responseData = await response.json();
-        
-        if (!response.ok) {
-            console.error('[support] INSERT failed:', responseData);
-            throw {
-                message: responseData.error || responseData.message || 'HTTP ' + response.status,
-                status: response.status,
-                code: responseData.code
-            };
+        if (error) {
+            console.error('[support] Ошибка сохранения обращения:', error);
+            if (formError) {
+                formError.textContent = 'Не удалось отправить. Попробуйте ещё раз.';
+                formError.style.display = 'block';
+            }
+            return;
         }
         
-        const request = Array.isArray(responseData) ? responseData[0] : responseData;
-        console.log('[support] Request saved:', request);
+        const request = data[0];
+        console.log('[support] Обращение сохранено:', request);
         
         // Update admin badge
         if (currentUser && currentUser.is_admin && typeof updateAdminBadge === 'function') {
@@ -1250,7 +1229,7 @@ async function submitHelpForm() {
     } catch (e) {
         console.error('[support] submit error:', e);
         if (formError) {
-            formError.textContent = 'Ошибка отправки. Попробуйте ещё раз.';
+            formError.textContent = 'Не удалось отправить. Попробуйте ещё раз.';
             formError.style.display = 'block';
         }
     } finally {
