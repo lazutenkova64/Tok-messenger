@@ -2551,6 +2551,7 @@ function showClientContextMenuFromData(event, requestId, request) {
         cancelBtn.onmouseover = () => cancelBtn.style.background = 'rgba(255,152,0,0.15)';
         cancelBtn.onmouseout = () => cancelBtn.style.background = 'transparent';
         cancelBtn.onclick = () => {
+            console.log('[support] cancel btn clicked, requestId:', requestId);
             menu.remove();
             showCancelConfirmWidget(requestId, event);
         };
@@ -2569,6 +2570,7 @@ function showClientContextMenuFromData(event, requestId, request) {
         deleteBtn.onmouseover = () => deleteBtn.style.background = 'rgba(255,80,80,0.15)';
         deleteBtn.onmouseout = () => deleteBtn.style.background = 'transparent';
         deleteBtn.onclick = () => {
+            console.log('[support] delete btn clicked, requestId:', requestId);
             menu.remove();
             showClientDeleteConfirmWidget(requestId, event);
         };
@@ -2670,11 +2672,14 @@ function showCancelConfirmWidget(requestId, event) {
     
     // Define handler BEFORE assigning to buttons
     const cancelHandler = () => {
+        console.log('[support] cancel widget cancel clicked');
         removeSmallWidget();
     };
     
     const confirmHandler = () => {
+        console.log('[support] cancel widget confirm clicked, requestId:', requestId);
         removeSmallWidget();
+        console.log('[support] calling cancelClientRequest...');
         cancelClientRequest(requestId);
     };
     
@@ -2743,11 +2748,14 @@ function showClientDeleteConfirmWidget(requestId, event) {
     
     // Define handler BEFORE assigning to buttons
     const cancelHandler = () => {
+        console.log('[support] delete widget cancel clicked');
         removeSmallWidget();
     };
     
     const confirmHandler = () => {
+        console.log('[support] delete widget confirm clicked, requestId:', requestId);
         removeSmallWidget();
+        console.log('[support] calling deleteClientRequest...');
         deleteClientRequest(requestId);
     };
     
@@ -2789,13 +2797,18 @@ function removeSmallWidget() {
 
 /** Cancel client request */
 async function cancelClientRequest(requestId) {
+    console.log('[support] cancelClientRequest called, requestId:', requestId);
+    console.log('[support] db object:', typeof db);
     try {
+        console.log('[support] sending update request...');
         const { error } = await db
             .from('support_requests')
             .update({ status: 'cancelled', cancelled_at: new Date().toISOString() })
             .eq('id', requestId);
         
         if (error) throw error;
+        
+        console.log('[support] update succeeded');
         
         // Update local data
         const req = supportRequestsData.find(r => r.id == requestId);
@@ -2811,19 +2824,24 @@ async function cancelClientRequest(requestId) {
         console.log('[support-requests] client cancelled:', requestId);
     } catch (e) {
         console.error('[support-requests] cancel error:', e);
-        alert('Ошибка при отмене обращения');
+        alert('Ошибка при отмене обращения: ' + e.message);
     }
 }
 
 /** Delete client request */
 async function deleteClientRequest(requestId) {
+    console.log('[support] deleteClientRequest called, requestId:', requestId);
+    console.log('[support] db object:', typeof db);
     try {
+        console.log('[support] sending delete update request...');
         const { error } = await db
             .from('support_requests')
             .update({ status: 'deleted' })
             .eq('id', requestId);
         
         if (error) throw error;
+        
+        console.log('[support] delete update succeeded');
         
         // Update local data
         const req = supportRequestsData.find(r => r.id == requestId);
@@ -2838,7 +2856,7 @@ async function deleteClientRequest(requestId) {
         console.log('[support-requests] client deleted:', requestId);
     } catch (e) {
         console.error('[support-requests] delete error:', e);
-        alert('Ошибка при удалении обращения');
+        alert('Ошибка при удалении обращения: ' + e.message);
     }
 }
 
