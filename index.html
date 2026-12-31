@@ -2165,6 +2165,9 @@
                 
                 localStorage.setItem('currentUser', JSON.stringify(currentUser));
                 
+                // Сбрасываем lastChatId при смене аккаунта
+                localStorage.removeItem('lastChatId');
+                
                 showSidebarOnMobile();
                 updateProfileUI();
                 
@@ -2421,6 +2424,7 @@
             await db.auth.signOut();
             
             localStorage.removeItem('currentUser');
+            localStorage.removeItem('lastChatId');
             currentUser = null;
             currentChat = null;
             myChats = [];
@@ -3276,6 +3280,9 @@
             currentChat = chat;
             loadingOlder = false;
             updateUrlWithChat(chat);
+            
+            // Сохраняем последний открытый чат
+            try { localStorage.setItem('lastChatId', chat.id); } catch (e) {}
             
             let displayName = chat.name;
             let avatar = chat.avatar || '👥';
@@ -9131,7 +9138,16 @@ const CAPSULE_POSITIONS = [
             if (hash) {
                 const chat = myChats.find(c => c.id === hash) || publicChats.find(c => c.id === hash);
                 if (chat) setTimeout(() => joinChat(chat), 500);
+                return;
             }
+            // Если хеша нет — проверяем последний открытый чат
+            try {
+                const lastChatId = localStorage.getItem('lastChatId');
+                if (lastChatId) {
+                    const chat = myChats.find(c => c.id === lastChatId) || publicChats.find(c => c.id === lastChatId);
+                    if (chat) setTimeout(() => joinChat(chat), 500);
+                }
+            } catch (e) {}
         }
 
         function openMedia(url) {

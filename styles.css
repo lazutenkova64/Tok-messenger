@@ -149,12 +149,11 @@
             padding-bottom: env(safe-area-inset-bottom, 0px);
             box-sizing: border-box;
             transition: background-color 0.3s ease;
-            z-index: 1;
             min-height: 0;
         }
 
         .chat-area {
-            background-color: transparent;
+            background: linear-gradient(rgba(6, 6, 12, 0.35), rgba(6, 6, 12, 0.55)), url('./bg.webp') center/cover no-repeat fixed;
             transition: background-color 0.3s ease;
             position: relative;
             z-index: 1;
@@ -715,7 +714,7 @@
             transition: box-shadow 0.2s ease, background-color 0.2s ease;
             overflow-x: hidden !important;
             box-sizing: border-box !important;
-            background: transparent !important;
+            background: linear-gradient(rgba(6, 6, 12, 0.35), rgba(6, 6, 12, 0.55)), url('./bg.webp') center/cover no-repeat fixed !important;
         }
 
         .chat-area.drag-over {
