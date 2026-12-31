@@ -23,6 +23,14 @@
 <body>
     <div class="splash-screen" id="splashScreen">Tok Web</div>
 
+    <!-- Help lightbox (on body level, not inside sidebar) -->
+    <div class="help-lightbox" id="helpLightbox" onclick="closeHelpLightbox()">
+        <div class="help-lightbox-content" onclick="event.stopPropagation()">
+            <button class="help-lightbox-close" onclick="closeHelpLightbox()">✕</button>
+            <img id="helpLightboxImg" src="" alt="Preview">
+        </div>
+    </div>
+
     <div class="media-viewer" id="mediaViewer" onclick="closeMediaViewer()" oncontextmenu="event.preventDefault(); return false;">
         <div class="media-viewer-content" id="mediaViewerContent"></div>
         <div class="zoom-controls">
@@ -463,14 +471,6 @@
                         <div class="help-form-previews" id="helpFormPreviews" style="display: none; flex-wrap: wrap; gap: 8px; margin-top: 8px;"></div>
 
                         <button class="help-form-submit" id="helpFormSubmitBtn" onclick="submitHelpForm()">Отправить</button>
-                    </div>
-
-                    <!-- Lightbox Modal -->
-                    <div class="help-lightbox" id="helpLightbox" onclick="closeHelpLightbox()">
-                        <div class="help-lightbox-content" onclick="event.stopPropagation()">
-                            <button class="help-lightbox-close" onclick="closeHelpLightbox()">✕</button>
-                            <img id="helpLightboxImg" src="" alt="Preview">
-                        </div>
                     </div>
 
                     <!-- Success Message -->
