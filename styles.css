@@ -3614,3 +3614,143 @@
         grid-template-columns: 1fr 1fr;
     }
 }
+
+/* ========== HELP FORM IMPROVEMENTS ========== */
+.help-form-select {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    color: var(--text-primary);
+    font-size: 14px;
+    background: rgba(255, 255, 255, 0.05);
+    box-sizing: border-box;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s ease;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.help-form-select:focus {
+    border-color: rgba(74, 140, 255, 0.4);
+}
+.help-form-select option {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+.help-form-counter {
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-align: right;
+}
+.help-form-input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    color: var(--text-primary);
+    font-size: 14px;
+    background: rgba(255, 255, 255, 0.05);
+    box-sizing: border-box;
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+.help-form-input:focus {
+    border-color: rgba(74, 140, 255, 0.4);
+}
+.help-form-input::placeholder {
+    color: var(--text-hint);
+}
+.help-form-error {
+    font-size: 12px;
+    color: var(--accent-red);
+    margin-top: 4px;
+}
+.help-form-previews {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+.help-form-preview-item {
+    position: relative;
+    width: 80px;
+    height: 80px;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 1px solid var(--glass-border);
+    transition: border-color 0.2s ease;
+}
+.help-form-preview-item:hover {
+    border-color: rgba(74, 140, 255, 0.4);
+}
+.help-form-preview-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.help-form-preview-remove {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: rgba(255, 59, 48, 0.9);
+    border: none;
+    color: white;
+    font-size: 11px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+.help-lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.9);
+    z-index: 10000;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.help-lightbox.active {
+    display: flex;
+}
+.help-lightbox-content {
+    position: relative;
+    max-width: 90vw;
+    max-height: 90vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.help-lightbox-content img {
+    max-width: 90vw;
+    max-height: 90vh;
+    object-fit: contain;
+    border-radius: 8px;
+}
+.help-lightbox-close {
+    position: absolute;
+    top: -40px;
+    right: 0;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: white;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease;
+}
+.help-lightbox-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+}

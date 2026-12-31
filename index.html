@@ -427,34 +427,50 @@
                     <!-- Quick Actions -->
                     <div class="help-section-title" style="margin-top: 20px;">Быстрые действия</div>
                     <div class="help-quick-actions">
-                        <button class="help-quick-btn" onclick="openHelpContactForm('message')">
+                        <button class="help-quick-btn" onclick="openHelpContactForm()">
                             <span class="help-quick-btn-icon">✉️</span>
                             <span>Написать в поддержку</span>
-                        </button>
-                        <button class="help-quick-btn" onclick="openHelpContactForm('bug')">
-                            <span class="help-quick-btn-icon">🐛</span>
-                            <span>Сообщить о баге</span>
-                        </button>
-                        <button class="help-quick-btn" onclick="openHelpContactForm('question')">
-                            <span class="help-quick-btn-icon">💡</span>
-                            <span>Задать вопрос</span>
                         </button>
                     </div>
 
                     <!-- Contact Form -->
                     <div class="help-contact-form" id="helpContactForm">
-                        <div class="help-form-label" id="helpFormLabel">Напишите сообщение</div>
-                        <textarea class="help-form-textarea" id="helpFormTextarea" placeholder="Опишите вашу проблему или вопрос..."></textarea>
+                        <div class="help-form-label">Тема обращения</div>
+                        <select class="help-form-select" id="helpFormTopic">
+                            <option value="bug">🐛 Баг / Ошибка</option>
+                            <option value="question">💡 Вопрос</option>
+                            <option value="suggestion">💬 Предложение</option>
+                            <option value="other">📋 Другое</option>
+                        </select>
+
+                        <div class="help-form-label" style="margin-top: 12px;">Описание</div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                            <span class="help-form-counter" id="helpFormCounter">0/500</span>
+                        </div>
+                        <textarea class="help-form-textarea" id="helpFormTextarea" placeholder="Опишите вашу проблему или вопрос..." maxlength="500" oninput="updateHelpFormCounter()"></textarea>
+
+                        <div class="help-form-label" style="margin-top: 12px;">Ваш @ в Telegram (для связи)</div>
+                        <input type="text" class="help-form-input" id="helpFormTelegram" placeholder="@username" maxlength="30" style="width: 100%; padding: 12px 14px; border: 1px solid var(--glass-border); border-radius: 12px; color: var(--text-primary); font-size: 14px; background: rgba(255, 255, 255, 0.05); box-sizing: border-box; outline: none; transition: border-color 0.2s ease;">
+                        <div class="help-form-error" id="helpFormError" style="display: none; color: var(--accent-red); font-size: 12px; margin-top: 4px;"></div>
+
+                        <div class="help-form-label" style="margin-top: 12px;">Скриншоты (до 5, необязательно)</div>
                         <label class="help-form-file-label" for="helpFormFileInput">
                             <span class="help-form-file-icon">📎</span>
-                            <span>Прикрепить скриншот (необязательно)</span>
+                            <span>Прикрепить скриншоты</span>
                         </label>
-                        <input type="file" id="helpFormFileInput" class="help-form-file-input" accept="image/*" onchange="handleHelpFormFile(event)">
-                        <div class="help-form-preview" id="helpFormPreview" style="display: none;">
-                            <img id="helpFormPreviewImg" src="" alt="Preview">
-                            <button class="help-form-preview-remove" onclick="removeHelpFormFile()">✕</button>
-                        </div>
+                        <input type="file" id="helpFormFileInput" class="help-form-file-input" accept="image/*" multiple onchange="handleHelpFormFiles(event)">
+
+                        <div class="help-form-previews" id="helpFormPreviews" style="display: none; flex-wrap: wrap; gap: 8px; margin-top: 8px;"></div>
+
                         <button class="help-form-submit" id="helpFormSubmitBtn" onclick="submitHelpForm()">Отправить</button>
+                    </div>
+
+                    <!-- Lightbox Modal -->
+                    <div class="help-lightbox" id="helpLightbox" onclick="closeHelpLightbox()">
+                        <div class="help-lightbox-content" onclick="event.stopPropagation()">
+                            <button class="help-lightbox-close" onclick="closeHelpLightbox()">✕</button>
+                            <img id="helpLightboxImg" src="" alt="Preview">
+                        </div>
                     </div>
 
                     <!-- Success Message -->
@@ -8724,19 +8740,6 @@ function openProfileInSidebar() {
         }
         
         /**
-         * Закрыть профиль из сайдбара — вернуть список чатов.
-         */
-        function closeProfileInSidebar() {
-            profileInSidebarMode = false;
-            
-            const chatsList = document.getElementById('chatsList');
-            const profileSidebar = document.getElementById('profileInSidebar');
-            // Сбрасываем inline-стили — как в closeSettings() (пустая строка, не 'flex')
-            if (chatsList) chatsList.style.display = '';
-            if (profileSidebar) profileSidebar.style.display = 'none';
-        }
-        
-        /**
          * Сохранить профиль из сайдбара.
          */
         async function saveProfileInSidebar() {
@@ -8888,19 +8891,6 @@ function openProfileInSidebar() {
         
         function closeProfileInSidebar() {
             showSidebarPanel('chats');
-        }
-        
-        /**
-         * Закрыть профиль из сайдбара — вернуть список чатов.
-         */
-        function closeProfileInSidebar() {
-            profileInSidebarMode = false;
-            
-            const chatsList = document.getElementById('chatsList');
-            const profileSidebar = document.getElementById('profileInSidebar');
-            // Сбрасываем inline-стили — как в closeSettings() (пустая строка, не 'flex')
-            if (chatsList) chatsList.style.display = '';
-            if (profileSidebar) profileSidebar.style.display = 'none';
         }
         
         /**

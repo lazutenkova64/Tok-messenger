@@ -742,7 +742,7 @@ const HELP_FAQ_DATA = [
         id: 'media',
         category: 'media',
         question: 'Как отправить фото/аудио?',
-        answer: 'В поле ввода нажмите на иконку 📎. Выберите "Фото" для отправки изображения или "Аудио" для записи голосового сообщения. Для голосового — нажмите и удерживайте кнопку 🎤.'
+        answer: 'В поле ввода нажмите на иконку 📎. Выберите "Фото" для отправки изображения или "Аудио" для записи голосового сообщения. Чтобы записать голосовое — нажмите на кнопку 🎤 (удерживать не нужно). Запись начнётся, а отправится голосовое только после нажатия на кнопку отправки.'
     },
     {
         id: 'settings',
@@ -760,7 +760,7 @@ const HELP_FAQ_DATA = [
         id: 'errors',
         category: 'errors',
         question: 'Почему сайт не открывается без VPN?',
-        answer: 'Tok Web может требовать VPN из-за ограничений провайдера. Попробуйте включить VPN или использовать другое интернет-соединение. Если проблема сохраняется — сообщите о баге в разделе "Помощь".'
+        answer: 'Сайт Tok Web работает на российских серверах и не требует VPN. Наоборот — если у вас включён VPN, сайт может не открываться или работать медленно. Отключите VPN и попробуйте снова. Если проблема сохраняется — сообщите о баге в разделе "Помощь".'
     },
     {
         id: 'errors',
@@ -921,83 +921,219 @@ function closeHelpPanel() {
     if (formSuccess) formSuccess.classList.remove('active');
 }
 
-/** Open contact form with type */
-function openHelpContactForm(type) {
+/** Open contact form */
+function openHelpContactForm() {
     const contactForm = document.getElementById('helpContactForm');
     const formSuccess = document.getElementById('helpFormSuccess');
-    const formLabel = document.getElementById('helpFormLabel');
-    const formTextarea = document.getElementById('helpFormTextarea');
+    const textarea = document.getElementById('helpFormTextarea');
+    const topicSelect = document.getElementById('helpFormTopic');
+    const telegramInput = document.getElementById('helpFormTelegram');
     
     if (formSuccess) formSuccess.classList.remove('active');
     
-    const labels = {
-        'message': 'Напишите сообщение',
-        'bug': 'Опишите баг',
-        'question': 'Задайте вопрос'
-    };
-    
-    if (formLabel) formLabel.textContent = labels[type] || labels['message'];
-    if (formTextarea) {
-        formTextarea.value = '';
-        formTextarea.placeholder = 'Опишите вашу проблему или вопрос...';
+    if (textarea) {
+        textarea.value = '';
+        textarea.placeholder = 'Опишите вашу проблему или вопрос...';
+        updateHelpFormCounter();
     }
+    if (topicSelect) topicSelect.selectedIndex = 0;
+    if (telegramInput) telegramInput.value = '';
     
     if (contactForm) {
         contactForm.classList.add('active');
         contactForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     
-    // Reset file
+    // Reset files
+    helpFormFiles = [];
     const fileInput = document.getElementById('helpFormFileInput');
-    const preview = document.getElementById('helpFormPreview');
     if (fileInput) fileInput.value = '';
-    if (preview) preview.style.display = 'none';
+    const previews = document.getElementById('helpFormPreviews');
+    if (previews) previews.style.display = 'none';
 }
 
-/** Handle file upload in help form */
-function handleHelpFormFile(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    
-    const preview = document.getElementById('helpFormPreview');
-    const previewImg = document.getElementById('helpFormPreviewImg');
-    
-    if (file && file.type.startsWith('image/')) {
+/** Compress image to JPEG blob */
+function compressImage(file, maxWidth, quality) {
+    return new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = function(e) {
-            if (previewImg) previewImg.src = e.target.result;
-            if (preview) preview.style.display = 'flex';
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                let w = img.width;
+                let h = img.height;
+                if (w > maxWidth) {
+                    h = Math.round(h * maxWidth / w);
+                    w = maxWidth;
+                }
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                canvas.toBlob(function(blob) {
+                    resolve(blob);
+                }, 'image/jpeg', quality || 0.7);
+            };
+            img.src = e.target.result;
         };
         reader.readAsDataURL(file);
+    });
+}
+
+/** Handle multiple file upload with compression */
+let helpFormFiles = [];
+
+async function handleHelpFormFiles(event) {
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    
+    const maxFiles = 5;
+    const remaining = maxFiles - helpFormFiles.length;
+    if (remaining <= 0) {
+        alert('Максимум 5 скриншотов');
+        return;
+    }
+    
+    const filesToProcess = files.slice(0, remaining);
+    
+    for (const file of filesToProcess) {
+        if (!file.type.startsWith('image/')) continue;
+        
+        try {
+            const blob = await compressImage(file, 1280, 0.7);
+            const url = URL.createObjectURL(blob);
+            helpFormFiles.push({ file: blob, url: url, name: file.name });
+        } catch (e) {
+            console.warn('[help] compress error:', e);
+        }
+    }
+    
+    renderHelpFormPreviews();
+    event.target.value = '';
+}
+
+/** Render preview thumbnails */
+function renderHelpFormPreviews() {
+    const container = document.getElementById('helpFormPreviews');
+    if (!container) return;
+    
+    if (helpFormFiles.length === 0) {
+        container.style.display = 'none';
+        container.innerHTML = '';
+        return;
+    }
+    
+    container.style.display = 'flex';
+    container.innerHTML = '';
+    
+    helpFormFiles.forEach((item, index) => {
+        const div = document.createElement('div');
+        div.className = 'help-form-preview-item';
+        div.onclick = function(e) {
+            if (e.target.classList.contains('help-form-preview-remove')) return;
+            openHelpLightbox(item.url);
+        };
+        
+        const img = document.createElement('img');
+        img.src = item.url;
+        img.alt = 'Скриншот ' + (index + 1);
+        
+        const removeBtn = document.createElement('button');
+        removeBtn.className = 'help-form-preview-remove';
+        removeBtn.textContent = '✕';
+        removeBtn.onclick = function(e) {
+            e.stopPropagation();
+            removeHelpFormFile(index);
+        };
+        
+        div.appendChild(img);
+        div.appendChild(removeBtn);
+        container.appendChild(div);
+    });
+}
+
+/** Remove file by index */
+function removeHelpFormFile(index) {
+    if (helpFormFiles[index]) {
+        URL.revokeObjectURL(helpFormFiles[index].url);
+        helpFormFiles.splice(index, 1);
+    }
+    renderHelpFormPreviews();
+}
+
+/** Update character counter */
+function updateHelpFormCounter() {
+    const textarea = document.getElementById('helpFormTextarea');
+    const counter = document.getElementById('helpFormCounter');
+    if (!textarea || !counter) return;
+    
+    const len = textarea.value.length;
+    const max = 500;
+    counter.textContent = len + '/' + max;
+    
+    if (len > 450) {
+        counter.style.color = 'var(--accent-red)';
+    } else if (len > 350) {
+        counter.style.color = 'var(--accent-orange)';
+    } else {
+        counter.style.color = '';
     }
 }
 
-/** Remove file from help form */
-function removeHelpFormFile() {
-    const fileInput = document.getElementById('helpFormFileInput');
-    const preview = document.getElementById('helpFormPreview');
-    
-    if (fileInput) fileInput.value = '';
-    if (preview) preview.style.display = 'none';
+/** Open lightbox */
+function openHelpLightbox(src) {
+    const lightbox = document.getElementById('helpLightbox');
+    const img = document.getElementById('helpLightboxImg');
+    if (!lightbox) return;
+    if (img) img.src = src;
+    lightbox.classList.add('active');
 }
 
-/** Submit help form (stub) */
-function submitHelpForm() {
+/** Close lightbox */
+function closeHelpLightbox() {
+    const lightbox = document.getElementById('helpLightbox');
+    if (!lightbox) return;
+    lightbox.classList.remove('active');
+}
+
+/** Submit help form */
+async function submitHelpForm() {
     const textarea = document.getElementById('helpFormTextarea');
-    const fileInput = document.getElementById('helpFormFileInput');
+    const topicSelect = document.getElementById('helpFormTopic');
+    const telegramInput = document.getElementById('helpFormTelegram');
     const contactForm = document.getElementById('helpContactForm');
     const formSuccess = document.getElementById('helpFormSuccess');
+    const formError = document.getElementById('helpFormError');
     
     // Validation
-    if (!textarea || !textarea.value.trim()) {
-        alert('Пожалуйста, введите сообщение');
+    if (formError) formError.style.display = 'none';
+    
+    const text = textarea ? textarea.value.trim() : '';
+    const telegram = telegramInput ? telegramInput.value.trim() : '';
+    const topic = topicSelect ? topicSelect.value : 'bug';
+    
+    if (!text && helpFormFiles.length === 0) {
+        if (formError) {
+            formError.textContent = 'Введите описание или приложите скриншот';
+            formError.style.display = 'block';
+        }
+        return;
+    }
+    
+    if (!telegram) {
+        if (formError) {
+            formError.textContent = 'Укажите ваш @ в Telegram для связи';
+            formError.style.display = 'block';
+        }
         return;
     }
     
     // Collect data
     const formData = {
-        text: textarea.value.trim(),
-        hasFile: fileInput && fileInput.files.length > 0,
+        topic: topic,
+        text: text,
+        telegram: telegram,
+        photos: helpFormFiles.length,
         username: currentUser ? currentUser.name : 'Unknown',
         handle: currentUser ? currentUser.handle : '',
         timestamp: new Date().toISOString()
@@ -1011,9 +1147,18 @@ function submitHelpForm() {
     
     // Reset form
     if (textarea) textarea.value = '';
-    if (fileInput) fileInput.value = '';
-    const preview = document.getElementById('helpFormPreview');
-    if (preview) preview.style.display = 'none';
+    if (telegramInput) telegramInput.value = '';
+    if (topicSelect) topicSelect.selectedIndex = 0;
+    updateHelpFormCounter();
+    
+    // Clean up file URLs
+    helpFormFiles.forEach(f => URL.revokeObjectURL(f.url));
+    helpFormFiles = [];
+    const previews = document.getElementById('helpFormPreviews');
+    if (previews) {
+        previews.style.display = 'none';
+        previews.innerHTML = '';
+    }
 }
 
 // Export sidebar panel and help functions
@@ -1024,6 +1169,9 @@ window.toggleHelpFAQ = toggleHelpFAQ;
 window.filterHelpFAQ = filterHelpFAQ;
 window.scrollToHelpSection = scrollToHelpSection;
 window.openHelpContactForm = openHelpContactForm;
-window.handleHelpFormFile = handleHelpFormFile;
+window.handleHelpFormFiles = handleHelpFormFiles;
 window.removeHelpFormFile = removeHelpFormFile;
+window.updateHelpFormCounter = updateHelpFormCounter;
+window.openHelpLightbox = openHelpLightbox;
+window.closeHelpLightbox = closeHelpLightbox;
 window.submitHelpForm = submitHelpForm;
