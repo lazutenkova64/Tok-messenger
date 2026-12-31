@@ -4025,3 +4025,29 @@
     animation: fadeIn 0.2s ease;
 }
 
+/* Admin reply sidebar panel */
+.admin-reply-panel {
+    display: none;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+}
+.admin-reply-panel.active {
+    display: flex;
+}
+
+/* User reply box */
+.user-reply-box {
+    animation: fadeIn 0.3s ease;
+}
+
+/* User reply form in my requests */
+#userReplyForm {
+    animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+

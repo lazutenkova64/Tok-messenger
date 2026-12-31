@@ -868,6 +868,7 @@ function showSidebarPanel(panelName) {
     const helpPanel = document.getElementById('helpPanel');
     const supportRequestsPanel = document.getElementById('supportRequestsPanel');
     const mySupportRequestsPanel = document.getElementById('mySupportRequestsPanel');
+    const adminReplyPanel = document.getElementById('adminReplyPanel');
     const searchBar = document.querySelector('.search-bar');
     const helpBtn = document.getElementById('helpBtn');
     
@@ -878,6 +879,7 @@ function showSidebarPanel(panelName) {
     if (helpPanel) helpPanel.classList.remove('active');
     if (supportRequestsPanel) supportRequestsPanel.classList.remove('active');
     if (mySupportRequestsPanel) mySupportRequestsPanel.classList.remove('active');
+    if (adminReplyPanel) adminReplyPanel.classList.remove('active');
     if (searchBar) searchBar.style.display = 'none';
     if (helpBtn) helpBtn.style.display = 'none';
     
@@ -902,6 +904,9 @@ function showSidebarPanel(panelName) {
             break;
         case 'my-support-requests':
             if (mySupportRequestsPanel) mySupportRequestsPanel.classList.add('active');
+            break;
+        case 'admin-reply':
+            if (adminReplyPanel) adminReplyPanel.classList.add('active');
             break;
     }
     
@@ -1302,6 +1307,10 @@ let supportRequestsData = [];
 let supportRequestsFilter = 'all'; // 'all' | 'new' | 'done'
 let supportRequestsSort = 'desc'; // 'desc' = newest first, 'asc' = oldest first
 
+// Admin reply sidebar state
+let currentReplyRequestId = null;
+let adminReplyFiles = [];
+
 // Delete confirmation widget state
 let pendingDeleteRequestId = null;
 
@@ -1624,15 +1633,17 @@ function renderSupportRequests() {
                 : '';
             
             html += `
-                <div class="support-request-item" data-id="${request.id}" style="margin-top:6px;">
+                <div class="support-request-item" data-id="${request.id}" oncontextmenu="event.preventDefault(); showIndividualRequestContextMenu(event, '${request.id}')" style="margin-top:6px;">
                     <div class="support-request-header">
                         <span class="support-request-topic">${getTopicLabel(request.topic)}</span>
                         <span class="support-request-status ${getStatusClass(request.status)}" onclick="event.stopPropagation();cycleSupportRequestStatus(${request.id})" style="cursor:pointer;" title="Нажмите для смены статуса">${getStatusLabel(request.status)}</span>
                         <span class="support-request-time" style="font-size:11px;color:var(--text-secondary);margin-left:auto;">${timeStr}</span>
                     </div>
+                    <div style="font-size:12px;color:var(--text-secondary);margin:4px 0;">${escapeHtml(request.username)} (@${escapeHtml(request.handle || 'anon')})</div>
                     ${textHtml}
                     ${photosHtml}
                     ${adminReplyHtml}
+                    ${request.reply_text ? `<div class="user-reply-box" style="margin-top:8px;padding:10px;background:rgba(40,40,40,0.6);border:1px solid rgba(255,255,255,0.1);border-radius:8px;font-size:13px;line-height:1.5;"><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">👤 Ответ пользователя</div>${escapeHtml(request.reply_text)}${request.reply_photos && request.reply_photos.length > 0 ? `<div style="display:flex;gap:6px;margin-top:6px;">${request.reply_photos.map((url, i) => `<img src="${url}" style="width:50px;height:50px;object-fit:cover;border-radius:6px;cursor:pointer;" onclick="openSupportPhotoViewer('${url}')">`).join('')}</div>` : ''}</div>` : ''}
                 </div>
             `;
         });
@@ -1644,10 +1655,7 @@ function renderSupportRequests() {
         const header = groupDiv.querySelector('.support-group-header');
         header.addEventListener('contextmenu', (e) => {
             e.preventDefault();
-            // Show context for first request in group
-            if (group.requests.length > 0) {
-                showSupportRequestContextMenu(e, group.requests[0]);
-            }
+            showGroupContextMenu(e, group);
         });
         
         container.appendChild(groupDiv);
@@ -1772,7 +1780,7 @@ function showSupportRequestContextMenu(event, request) {
     replyBtn.onmouseout = () => replyBtn.style.background = 'transparent';
     replyBtn.onclick = () => {
         menu.remove();
-        showAdminReplyWidget(request.id);
+        openAdminReplySidebar(request.id);
     };
     menu.appendChild(replyBtn);
     
@@ -1806,86 +1814,321 @@ function showSupportRequestContextMenu(event, request) {
     }, 10);
 }
 
-/** Show admin reply widget */
-function showAdminReplyWidget(requestId) {
+/** Show context menu for individual support request (right click) */
+function showIndividualRequestContextMenu(event, requestId) {
+    closeMenuOnClickOutside();
+    
+    const request = supportRequestsData.find(r => r.id == requestId);
+    if (!request) return;
+    
+    const menu = document.createElement('div');
+    menu.className = 'support-context-menu';
+    menu.style.cssText = `
+        position:fixed;
+        left:${event.clientX}px;
+        top:${event.clientY}px;
+        background:rgba(30,30,30,0.98);
+        border:1px solid rgba(255,255,255,0.15);
+        border-radius:12px;
+        padding:6px;
+        min-width:200px;
+        z-index:100002;
+        backdrop-filter:blur(20px);
+        box-shadow:0 8px 32px rgba(0,0,0,0.5);
+    `;
+    
+    const statusOptions = [
+        { status: 'new', label: '🔴 Новый', action: () => changeGroupStatus([request.id], 'new') },
+        { status: 'in_progress', label: '🟡 В работе', action: () => changeGroupStatus([request.id], 'in_progress') },
+        { status: 'done', label: '🟢 Решённые', action: () => changeGroupStatus([request.id], 'done') }
+    ];
+    
+    statusOptions.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.style.cssText = `
+            display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+            color:var(--text-primary);font-size:14px;text-align:left;cursor:pointer;
+            border-radius:8px;transition:background 0.2s;white-space:nowrap;
+        `;
+        btn.textContent = opt.label;
+        if (request.status === opt.status) {
+            btn.style.background = 'rgba(255,255,255,0.1)';
+        }
+        btn.onmouseover = () => btn.style.background = 'rgba(255,255,255,0.08)';
+        btn.onmouseout = () => {
+            if (request.status !== opt.status) btn.style.background = 'transparent';
+        };
+        btn.onclick = () => { menu.remove(); opt.action(); };
+        menu.appendChild(btn);
+    });
+    
+    // Reply option
+    const replyBtn = document.createElement('button');
+    replyBtn.style.cssText = `
+        display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+        color:var(--accent-blue);font-size:14px;text-align:left;cursor:pointer;
+        border-radius:8px;transition:background 0.2s;margin-top:4px;
+    `;
+    replyBtn.textContent = '💬 Ответить';
+    replyBtn.onmouseover = () => replyBtn.style.background = 'rgba(0,122,255,0.15)';
+    replyBtn.onmouseout = () => replyBtn.style.background = 'transparent';
+    replyBtn.onclick = () => { menu.remove(); openAdminReplySidebar(request.id); };
+    menu.appendChild(replyBtn);
+    
+    // Delete option
+    const deleteBtn = document.createElement('button');
+    deleteBtn.style.cssText = `
+        display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+        color:var(--accent-red);font-size:14px;text-align:left;cursor:pointer;
+        border-radius:8px;transition:background 0.2s;margin-top:4px;border-top:1px solid rgba(255,255,255,0.1);
+    `;
+    deleteBtn.textContent = '🗑 Удалить';
+    deleteBtn.onmouseover = () => deleteBtn.style.background = 'rgba(255,80,80,0.15)';
+    deleteBtn.onmouseout = () => deleteBtn.style.background = 'transparent';
+    deleteBtn.onclick = () => { menu.remove(); deleteGroupRequests([request.id]); };
+    menu.appendChild(deleteBtn);
+    
+    document.body.appendChild(menu);
+    
+    setTimeout(() => {
+        const handler = (e) => {
+            if (!menu.contains(e.target)) {
+                menu.remove();
+                document.removeEventListener('click', handler);
+            }
+        };
+        document.addEventListener('click', handler);
+    }, 10);
+}
+
+/** Show context menu for user group (right click on group header) */
+function showGroupContextMenu(event, group) {
+    closeMenuOnClickOutside();
+    
+    const menu = document.createElement('div');
+    menu.className = 'support-context-menu';
+    menu.style.cssText = `
+        position:fixed;
+        left:${event.clientX}px;
+        top:${event.clientY}px;
+        background:rgba(30,30,30,0.98);
+        border:1px solid rgba(255,255,255,0.15);
+        border-radius:12px;
+        padding:6px;
+        min-width:220px;
+        z-index:100002;
+        backdrop-filter:blur(20px);
+        box-shadow:0 8px 32px rgba(0,0,0,0.5);
+    `;
+    
+    const statusOptions = [
+        { status: 'new', label: '🔴 Новый', action: () => changeGroupStatus(group.requests.map(r => r.id), 'new') },
+        { status: 'in_progress', label: '🟡 В работе', action: () => changeGroupStatus(group.requests.map(r => r.id), 'in_progress') },
+        { status: 'done', label: '🟢 Решённые', action: () => changeGroupStatus(group.requests.map(r => r.id), 'done') }
+    ];
+    
+    statusOptions.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.style.cssText = `
+            display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+            color:var(--text-primary);font-size:14px;text-align:left;cursor:pointer;
+            border-radius:8px;transition:background 0.2s;white-space:nowrap;
+        `;
+        btn.textContent = opt.label;
+        btn.onmouseover = () => btn.style.background = 'rgba(255,255,255,0.08)';
+        btn.onmouseout = () => btn.style.background = 'transparent';
+        btn.onclick = () => { menu.remove(); opt.action(); };
+        menu.appendChild(btn);
+    });
+    
+    // Delete all option
+    const deleteBtn = document.createElement('button');
+    deleteBtn.style.cssText = `
+        display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+        color:var(--accent-red);font-size:14px;text-align:left;cursor:pointer;
+        border-radius:8px;transition:background 0.2s;margin-top:4px;border-top:1px solid rgba(255,255,255,0.1);
+    `;
+    deleteBtn.textContent = '🗑 Удалить все';
+    deleteBtn.onmouseover = () => deleteBtn.style.background = 'rgba(255,80,80,0.15)';
+    deleteBtn.onmouseout = () => deleteBtn.style.background = 'transparent';
+    deleteBtn.onclick = () => { menu.remove(); deleteGroupRequests(group.requests.map(r => r.id)); };
+    menu.appendChild(deleteBtn);
+    
+    document.body.appendChild(menu);
+    
+    setTimeout(() => {
+        const handler = (e) => {
+            if (!menu.contains(e.target)) {
+                menu.remove();
+                document.removeEventListener('click', handler);
+            }
+        };
+        document.addEventListener('click', handler);
+    }, 10);
+}
+
+/** Close context menu on click outside */
+function closeMenuOnClickOutside() {
+    const existing = document.querySelector('.support-context-menu');
+    if (existing) existing.remove();
+}
+
+/** Change status for multiple requests (group action) */
+async function changeGroupStatus(requestIds, newStatus) {
+    try {
+        const { error } = await db
+            .from('support_requests')
+            .update({ status: newStatus })
+            .in('id', requestIds);
+        
+        if (error) throw error;
+        
+        requestIds.forEach(id => {
+            const req = supportRequestsData.find(r => r.id == id);
+            if (req) req.status = newStatus;
+        });
+        
+        renderSupportRequests();
+        console.log('[support-requests] group status changed:', requestIds.length, '→', newStatus);
+    } catch (e) {
+        console.error('[support-requests] group status update error:', e);
+        alert('Ошибка при обновлении статуса');
+    }
+}
+
+/** Delete multiple requests (group action) */
+async function deleteGroupRequests(requestIds) {
+    if (requestIds.length === 0) return;
+    
+    // If single request, use the widget
+    if (requestIds.length === 1) {
+        showDeleteConfirmWidget(requestIds[0]);
+        return;
+    }
+    
+    // For multiple, confirm once then delete all
+    if (!confirm(`Удалить ${requestIds.length} обращений?`)) return;
+    
+    try {
+        // Delete photos from Storage for all requests
+        const allRequests = requestIds.map(id => supportRequestsData.find(r => r.id == id)).filter(Boolean);
+        for (const req of allRequests) {
+            if (req.photos && req.photos.length > 0) {
+                const paths = req.photos.map(url => {
+                    try {
+                        const urlObj = new URL(url);
+                        return urlObj.pathname.replace(/^\//, '');
+                    } catch { return null; }
+                }).filter(Boolean);
+                
+                if (paths.length > 0) {
+                    await db.storage.from('chat-images').remove(paths).catch(e => console.warn('[support-requests] delete photos error:', e));
+                }
+            }
+        }
+        
+        // Delete from DB
+        await db.from('support_requests').delete().in('id', requestIds);
+        
+        // Remove from local data
+        supportRequestsData = supportRequestsData.filter(r => !requestIds.includes(r.id));
+        renderSupportRequests();
+        
+        console.log('[support-requests] deleted group:', requestIds.length, 'requests');
+    } catch (e) {
+        console.error('[support-requests] delete group error:', e);
+        alert('Ошибка при удалении обращений');
+    }
+}
+
+/** Open admin reply sidebar panel */
+function openAdminReplySidebar(requestId) {
+    currentReplyRequestId = requestId;
+    adminReplyFiles = [];
+    
     const request = supportRequestsData.find(r => r.id === requestId);
     if (!request) return;
     
-    // Remove existing widget
-    const existing = document.getElementById('adminReplyWidget');
-    if (existing) existing.remove();
+    const panel = document.getElementById('adminReplyPanel');
+    if (!panel) return;
     
-    const overlay = document.createElement('div');
-    overlay.id = 'adminReplyWidget';
-    overlay.style.cssText = `
-        position:fixed;top:0;left:0;right:0;bottom:0;
-        background:rgba(0,0,0,0.7);z-index:200000;
-        display:flex;align-items:center;justify-content:center;
-        backdrop-filter:blur(4px);
-    `;
+    const target = document.getElementById('adminReplyTarget');
+    if (target) {
+        target.innerHTML = `${escapeHtml(request.username)} (@${escapeHtml(request.handle)}) — ${getTopicLabel(request.topic)}`;
+    }
     
-    const modal = document.createElement('div');
-    modal.style.cssText = `
-        background:rgba(30,30,30,0.98);border:1px solid rgba(255,255,255,0.15);
-        border-radius:16px;padding:24px;min-width:380px;max-width:480px;
-        box-shadow:0 16px 48px rgba(0,0,0,0.6);
-    `;
+    showSidebarPanel('admin-reply');
+}
+
+/** Close admin reply panel */
+function closeAdminReplyPanel() {
+    currentReplyRequestId = null;
+    adminReplyFiles.forEach(f => URL.revokeObjectURL(f.url));
+    adminReplyFiles = [];
+    const textarea = document.getElementById('adminReplyTextarea');
+    if (textarea) textarea.value = '';
+    const previews = document.getElementById('adminReplyPreviews');
+    if (previews) { previews.style.display = 'none'; previews.innerHTML = ''; }
+    const fileInput = document.getElementById('adminReplyFileInput');
+    if (fileInput) fileInput.value = '';
+    showSidebarPanel('support-requests');
+}
+
+/** Handle file selection for admin reply */
+function handleAdminReplyFiles(event) {
+    const files = event.target.files;
+    const previews = document.getElementById('adminReplyPreviews');
+    if (!previews) return;
     
-    const currentReply = request.admin_reply || '';
-    
-    modal.innerHTML = `
-        <div style="font-size:18px;font-weight:600;color:var(--text-primary);margin-bottom:4px;">
-            💬 Ответ на обращение
-        </div>
-        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
-            ${escapeHtml(request.username)} (@${escapeHtml(request.handle)}) — ${getTopicLabel(request.topic)}
-        </div>
-        <textarea id="adminReplyTextarea" placeholder="Введите ответ..." maxlength="1000" style="width:100%;height:120px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box;">${escapeHtml(currentReply)}</textarea>
-        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;">
-            <button id="replyCancelBtn" style="padding:10px 20px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;cursor:pointer;">
-                Отмена
-            </button>
-            <button id="replySendBtn" style="padding:10px 20px;border-radius:10px;border:none;background:var(--accent-blue);color:#fff;font-size:14px;font-weight:600;cursor:pointer;">
-                Отправить
-            </button>
-        </div>
-    `;
-    
-    overlay.appendChild(modal);
-    document.body.appendChild(overlay);
-    
-    document.getElementById('replyCancelBtn').onclick = () => {
-        overlay.remove();
-    };
-    
-    document.getElementById('replySendBtn').onclick = async () => {
-        const replyText = document.getElementById('adminReplyTextarea').value.trim();
-        if (!replyText) return;
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const url = URL.createObjectURL(file);
+        adminReplyFiles.push({ file, url });
         
-        try {
-            const { error } = await db
-                .from('support_requests')
-                .update({ admin_reply: replyText })
-                .eq('id', requestId);
-            
-            if (error) throw error;
-            
-            const req = supportRequestsData.find(r => r.id === requestId);
-            if (req) req.admin_reply = replyText;
-            
-            renderSupportRequests();
-            console.log('[support-requests] admin reply sent:', requestId);
-        } catch (e) {
-            console.error('[support-requests] reply error:', e);
-            alert('Ошибка при отправке ответа');
+        const img = document.createElement('img');
+        img.src = url;
+        img.style.cssText = 'width:60px;height:60px;object-fit:cover;border-radius:8px;';
+        previews.appendChild(img);
+    }
+    previews.style.display = 'flex';
+}
+
+/** Submit admin reply from sidebar panel */
+async function submitAdminReply() {
+    if (!currentReplyRequestId) return;
+    const textarea = document.getElementById('adminReplyTextarea');
+    const sendBtn = document.getElementById('adminReplySendBtn');
+    const text = textarea ? textarea.value.trim() : '';
+    
+    if (!text && adminReplyFiles.length === 0) return;
+    
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = 'Отправка...'; }
+    
+    try {
+        const photoUrls = [];
+        for (let i = 0; i < adminReplyFiles.length; i++) {
+            const url = await uploadSupportPhoto(adminReplyFiles[i].file, i + 100);
+            if (url) photoUrls.push(url);
         }
         
-        overlay.remove();
-    };
-    
-    overlay.onclick = (e) => {
-        if (e.target === overlay) overlay.remove();
-    };
+        const { error } = await db
+            .from('support_requests')
+            .update({ admin_reply: text, reply_photos: photoUrls, status: 'in_progress' })
+            .eq('id', currentReplyRequestId);
+        
+        if (error) throw error;
+        
+        const req = supportRequestsData.find(r => r.id === currentReplyRequestId);
+        if (req) { req.admin_reply = text; req.reply_photos = photoUrls; }
+        
+        renderSupportRequests();
+        closeAdminReplyPanel();
+    } catch (e) {
+        console.error('[support-requests] reply error:', e);
+        alert('Ошибка при отправке ответа');
+    } finally {
+        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = 'Отправить'; }
+    }
 }
 
 /** Change support request status */
@@ -1976,6 +2219,7 @@ function renderMySupportRequests(requests) {
             ? `<div class="admin-reply-box" style="margin-top:8px;padding:10px;background:rgba(0,122,255,0.1);border:1px solid rgba(0,122,255,0.3);border-radius:8px;font-size:13px;line-height:1.5;">
                     <div style="font-size:11px;color:var(--accent-blue);margin-bottom:4px;font-weight:600;">💬 Ответ администратора</div>
                     ${escapeHtml(request.admin_reply)}
+                    ${request.reply_photos && request.reply_photos.length > 0 ? `<div style="display:flex;gap:6px;margin-top:6px;">${request.reply_photos.map((url, i) => `<img src="${url}" style="width:50px;height:50px;object-fit:cover;border-radius:6px;cursor:pointer;" onclick="openSupportPhotoViewer('${url}')">`).join('')}</div>` : ''}
                </div>`
             : '';
         
@@ -1985,6 +2229,7 @@ function renderMySupportRequests(requests) {
                 <span class="my-request-status ${getStatusClass(request.status)}">${getStatusLabel(request.status)}</span>
                 <span class="my-request-time" style="font-size:11px;color:var(--text-secondary);margin-left:auto;">${timeStr}</span>
             </div>
+            <div class="my-request-user" style="font-size:12px;color:var(--text-secondary);margin:4px 0;">${escapeHtml(request.username)} (@${escapeHtml(request.handle || 'anon')})</div>
             ${request.text ? `<div style="padding:8px 0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeHtml(request.text)}</div>` : ''}
             ${adminReplyHtml}
         `;
@@ -2003,6 +2248,76 @@ function openMySupportRequestsPanel() {
 /** Close user's requests panel */
 function closeMySupportRequestsPanel() {
     showSidebarPanel('support');
+}
+
+// ========== USER REPLY FUNCTIONS ==========
+
+let userReplyFiles = [];
+let userReplyTargetRequestId = null;
+
+function handleUserReplyFiles(event) {
+    const files = event.target.files;
+    const previews = document.getElementById('userReplyPreviews');
+    if (!previews) return;
+    
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const url = URL.createObjectURL(file);
+        userReplyFiles.push({ file, url });
+        
+        const img = document.createElement('img');
+        img.src = url;
+        img.style.cssText = 'width:60px;height:60px;object-fit:cover;border-radius:8px;';
+        previews.appendChild(img);
+    }
+    previews.style.display = 'flex';
+}
+
+async function submitUserReply() {
+    if (!userReplyTargetRequestId) return;
+    const textarea = document.getElementById('userReplyTextarea');
+    const text = textarea ? textarea.value.trim() : '';
+    
+    if (!text && userReplyFiles.length === 0) {
+        alert('Введите текст ответа или приложите фото');
+        return;
+    }
+    
+    try {
+        const photoUrls = [];
+        for (let i = 0; i < userReplyFiles.length; i++) {
+            const url = await uploadSupportPhoto(userReplyFiles[i].file, i + 200);
+            if (url) photoUrls.push(url);
+        }
+        
+        const { error } = await db
+            .from('support_requests')
+            .update({ reply_text: text, reply_photos: photoUrls, reply_at: new Date().toISOString(), status: 'new' })
+            .eq('id', userReplyTargetRequestId);
+        
+        if (error) throw error;
+        
+        // Reload user requests
+        loadMySupportRequests();
+        
+        // Reset form
+        userReplyFiles.forEach(f => URL.revokeObjectURL(f.url));
+        userReplyFiles = [];
+        userReplyTargetRequestId = null;
+        const urTextarea = document.getElementById('userReplyTextarea');
+        if (urTextarea) urTextarea.value = '';
+        const urPreviews = document.getElementById('userReplyPreviews');
+        if (urPreviews) { urPreviews.style.display = 'none'; urPreviews.innerHTML = ''; }
+        const urFileInput = document.getElementById('userReplyFileInput');
+        if (urFileInput) urFileInput.value = '';
+        const urForm = document.getElementById('userReplyForm');
+        if (urForm) urForm.style.display = 'none';
+        
+        alert('Ответ отправлен!');
+    } catch (e) {
+        console.error('[support] user reply error:', e);
+        alert('Ошибка при отправке ответа');
+    }
 }
 
 // Export sidebar panel and help functions
@@ -2027,10 +2342,18 @@ window.cycleSupportRequestStatus = cycleSupportRequestStatus;
 window.deleteSupportRequest = deleteSupportRequest;
 window.showDeleteConfirmWidget = showDeleteConfirmWidget;
 window.confirmDeleteRequest = confirmDeleteRequest;
-window.showAdminReplyWidget = showAdminReplyWidget;
+window.openAdminReplySidebar = openAdminReplySidebar;
+window.closeAdminReplyPanel = closeAdminReplyPanel;
+window.submitAdminReply = submitAdminReply;
+window.handleAdminReplyFiles = handleAdminReplyFiles;
 window.openSupportPhotoViewer = openSupportPhotoViewer;
 window.showSupportRequestContextMenu = showSupportRequestContextMenu;
+window.showIndividualRequestContextMenu = showIndividualRequestContextMenu;
+window.showGroupContextMenu = showGroupContextMenu;
+window.closeMenuOnClickOutside = closeMenuOnClickOutside;
 window.changeRequestStatus = changeRequestStatus;
+window.changeGroupStatus = changeGroupStatus;
+window.deleteGroupRequests = deleteGroupRequests;
 window.filterSupportRequests = filterSupportRequests;
 window.toggleSupportRequestsSort = toggleSupportRequestsSort;
 window.openSupportRequestsPanel = openSupportRequestsPanel;
@@ -2043,6 +2366,8 @@ window.loadMySupportRequests = loadMySupportRequests;
 window.renderMySupportRequests = renderMySupportRequests;
 window.openMySupportRequestsPanel = openMySupportRequestsPanel;
 window.closeMySupportRequestsPanel = closeMySupportRequestsPanel;
+window.submitUserReply = submitUserReply;
+window.handleUserReplyFiles = handleUserReplyFiles;
 
 // Periodic cleanup of old resolved requests (every 5 minutes)
 setInterval(() => {

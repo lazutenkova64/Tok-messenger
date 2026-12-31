@@ -525,6 +525,30 @@
                 </div>
             </div>
 
+            <!-- Admin Reply Panel (sidebar form) -->
+            <div class="admin-reply-panel" id="adminReplyPanel" style="flex-direction:column;flex:1;overflow:hidden;">
+                <div class="support-requests-header">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <button class="support-requests-back-btn" onclick="closeAdminReplyPanel()" style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.06);color:var(--accent-blue);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;">←</button>
+                        <span style="font-size:17px;font-weight:600;color:var(--text-primary);">Ответ на обращение</span>
+                    </div>
+                </div>
+                <div style="flex:1;overflow-y:auto;padding:12px;">
+                    <div id="adminReplyTarget" style="font-size:14px;color:var(--text-secondary);margin-bottom:12px;"></div>
+                    <textarea id="adminReplyTextarea" placeholder="Введите ответ..." maxlength="1000" style="width:100%;height:120px;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box;margin-bottom:12px;"></textarea>
+                    <label class="help-form-file-label" for="adminReplyFileInput">
+                        <span class="help-form-file-icon">📎</span>
+                        <span>Прикрепить фото</span>
+                    </label>
+                    <input type="file" id="adminReplyFileInput" class="help-form-file-input" accept="image/*" multiple onchange="handleAdminReplyFiles(event)">
+                    <div class="help-form-previews" id="adminReplyPreviews" style="display:none;flex-wrap:wrap;gap:8px;margin-top:8px;"></div>
+                    <div style="display:flex;gap:10px;margin-top:12px;">
+                        <button onclick="closeAdminReplyPanel()" style="flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;cursor:pointer;">Отмена</button>
+                        <button id="adminReplySendBtn" onclick="submitAdminReply()" style="flex:1;padding:10px;border-radius:10px;border:none;background:var(--accent-blue);color:#fff;font-size:14px;font-weight:600;cursor:pointer;">Отправить</button>
+                    </div>
+                </div>
+            </div>
+
             <!-- My Support Requests Panel (All Users) -->
             <div class="my-support-requests-panel" id="mySupportRequestsPanel" style="flex-direction:column;flex:1;overflow:hidden;">
                 <div class="support-requests-header">
@@ -535,6 +559,16 @@
                 </div>
                 <div class="support-requests-list" id="mySupportRequestsList" style="flex:1;overflow-y:auto;padding:12px;-webkit-overflow-scrolling:touch;">
                     <div class="empty-state">Загрузка...</div>
+                </div>
+                <div id="userReplyForm" style="display:none;padding:12px;border-top:1px solid var(--glass-border);">
+                    <div style="font-size:13px;color:var(--accent-blue);margin-bottom:8px;">💬 Администратор задал вопрос — ответьте ниже:</div>
+                    <textarea id="userReplyTextarea" placeholder="Введите ваш ответ..." maxlength="1000" style="width:100%;height:80px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box;margin-bottom:8px;"></textarea>
+                    <label class="help-form-file-label" for="userReplyFileInput" style="font-size:13px;">
+                        <span>📎 Прикрепить фото</span>
+                    </label>
+                    <input type="file" id="userReplyFileInput" class="help-form-file-input" accept="image/*" multiple onchange="handleUserReplyFiles(event)">
+                    <div class="help-form-previews" id="userReplyPreviews" style="display:none;flex-wrap:wrap;gap:8px;margin-top:8px;"></div>
+                    <button onclick="submitUserReply()" style="width:100%;padding:10px;border-radius:10px;border:none;background:var(--accent-blue);color:#fff;font-size:14px;font-weight:600;cursor:pointer;margin-top:8px;">Отправить ответ</button>
                 </div>
             </div>
 
