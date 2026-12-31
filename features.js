@@ -1135,7 +1135,7 @@ async function uploadSupportPhoto(blob, index) {
     return urlData ? urlData.publicUrl : null;
 }
 
-/** Submit help form — saves to Supabase support_requests table */
+/** Submit help form — saves to Supabase support_requests table via direct fetch */
 async function submitHelpForm() {
     const textarea = document.getElementById('helpFormTextarea');
     const topicSelect = document.getElementById('helpFormTopic');
@@ -1172,27 +1172,65 @@ async function submitHelpForm() {
             if (url) photoUrls.push(url);
         }
         
-        // Save to support_requests
-        const { data: request, error: insertError } = await db
-            .from('support_requests')
-            .insert([{
-                topic: topic,
-                text: text || null,
-                telegram: null,
-                photos: photoUrls,
-                user_id: currentUser.id,
-                username: currentUser.name,
-                handle: currentUser.handle || '',
-                email: currentUser.email || null,
-                status: 'new'
-            }])
-            .select()
-            .single();
-        
-        if (insertError) {
-            throw insertError;
+        // Get JWT from Supabase session (if available)
+        let jwtToken = null;
+        try {
+            const { data: sessionData } = await db.auth.getSession();
+            if (sessionData && sessionData.session && sessionData.session.access_token) {
+                jwtToken = sessionData.session.access_token;
+            }
+        } catch (e) {
+            console.warn('[support] get JWT error:', e);
         }
         
+        // Build request body — only columns that exist in the table
+        const body = [{
+            topic: topic,
+            text: text || null,
+            telegram: null,
+            photos: photoUrls,
+            user_id: currentUser.id,
+            username: currentUser.name,
+            handle: currentUser.handle || '',
+            email: currentUser.email || null,
+            status: 'new'
+        }];
+        
+        // Direct fetch to Supabase REST API via proxy
+        const DB_URL = 'https://tok-proxy2-k1lame.msk1.amvera.tech';
+        const DB_ANON_KEY = 'sb_publishable_nuCZ7nbXGaseOjl8VIsKpA_-o1MEZlY';
+        
+        // URL: NO query parameters that could cause PGRST100
+        const url = DB_URL + '/rest/v1/support_requests';
+        
+        const headers = {
+            'Content-Type': 'application/json',
+            'apikey': DB_ANON_KEY,
+            'Authorization': 'Bearer ' + (jwtToken || DB_ANON_KEY),
+            'Prefer': 'return=representation'
+        };
+        
+        console.log('[support] INSERT support_requests, jwtToken:', jwtToken ? 'present' : 'missing');
+        console.log('[support] Body:', JSON.stringify(body));
+        
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: headers,
+            body: JSON.stringify(body)
+        });
+        
+        const responseData = await response.json();
+        
+        if (!response.ok) {
+            console.error('[support] INSERT failed:', responseData);
+            throw {
+                message: responseData.error || responseData.message || 'HTTP ' + response.status,
+                status: response.status,
+                code: responseData.code
+            };
+        }
+        
+        const request = Array.isArray(responseData) ? responseData[0] : responseData;
         console.log('[support] Request saved:', request);
         
         // Update admin badge
