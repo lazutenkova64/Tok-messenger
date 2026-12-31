@@ -1190,8 +1190,8 @@ async function submitHelpForm() {
         const DB_URL = 'https://tok-proxy2-k1lame.msk1.amvera.tech';
         const DB_ANON_KEY = 'sb_publishable_nuCZ7nbXGaseOjl8VIsKpA_-o1MEZlY';
         
-        // URL: NO query parameters that could cause PGRST100
-        const url = DB_URL + '/rest/v1/support_requests';
+        // URL: add apikey in query (like working GET) — proxy may strip apikey from POST headers
+        const url = DB_URL + '/rest/v1/support_requests?apikey=' + encodeURIComponent(DB_ANON_KEY);
         
         const headers = {
             'Content-Type': 'application/json',
@@ -1199,7 +1199,9 @@ async function submitHelpForm() {
             'Prefer': 'return=representation'
         };
         
-        console.log('[support] INSERT support_requests, headers:', JSON.stringify(headers));
+        console.log('[support] INSERT support_requests');
+        console.log('[support] URL:', url);
+        console.log('[support] Headers:', JSON.stringify(headers));
         console.log('[support] Body:', JSON.stringify(body));
         
         const response = await fetch(url, {
