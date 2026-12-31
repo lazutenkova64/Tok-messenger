@@ -1186,7 +1186,7 @@ async function submitHelpForm() {
         }];
         
         // Direct fetch to Supabase REST API via proxy
-        // Use anon key for authorization — RLS policy is TO public, no JWT needed
+        // Use anon key ONLY in apikey header — publishable keys are NOT JWTs, don't put in Authorization
         const DB_URL = 'https://tok-proxy2-k1lame.msk1.amvera.tech';
         const DB_ANON_KEY = 'sb_publishable_nuCZ7nbXGaseOjl8VIsKpA_-o1MEZlY';
         
@@ -1196,7 +1196,6 @@ async function submitHelpForm() {
         const headers = {
             'Content-Type': 'application/json',
             'apikey': DB_ANON_KEY,
-            'Authorization': 'Bearer ' + DB_ANON_KEY,
             'Prefer': 'return=representation'
         };
         
