@@ -1172,31 +1172,21 @@ async function submitHelpForm() {
             if (url) photoUrls.push(url);
         }
         
-        // Get JWT from Supabase session (if available)
-        let jwtToken = null;
-        try {
-            const { data: sessionData } = await db.auth.getSession();
-            if (sessionData && sessionData.session && sessionData.session.access_token) {
-                jwtToken = sessionData.session.access_token;
-            }
-        } catch (e) {
-            console.warn('[support] get JWT error:', e);
-        }
-        
         // Build request body — only columns that exist in the table
         const body = [{
             topic: topic,
             text: text || null,
             telegram: null,
             photos: photoUrls,
-            user_id: currentUser.id,
-            username: currentUser.name,
-            handle: currentUser.handle || '',
-            email: currentUser.email || null,
+            user_id: currentUser ? currentUser.id : null,
+            username: currentUser ? currentUser.name : 'Аноним',
+            handle: currentUser ? (currentUser.handle || '') : '',
+            email: currentUser ? (currentUser.email || null) : null,
             status: 'new'
         }];
         
         // Direct fetch to Supabase REST API via proxy
+        // Use anon key for authorization — RLS policy is TO public, no JWT needed
         const DB_URL = 'https://tok-proxy2-k1lame.msk1.amvera.tech';
         const DB_ANON_KEY = 'sb_publishable_nuCZ7nbXGaseOjl8VIsKpA_-o1MEZlY';
         
@@ -1206,11 +1196,11 @@ async function submitHelpForm() {
         const headers = {
             'Content-Type': 'application/json',
             'apikey': DB_ANON_KEY,
-            'Authorization': 'Bearer ' + (jwtToken || DB_ANON_KEY),
+            'Authorization': 'Bearer ' + DB_ANON_KEY,
             'Prefer': 'return=representation'
         };
         
-        console.log('[support] INSERT support_requests, jwtToken:', jwtToken ? 'present' : 'missing');
+        console.log('[support] INSERT support_requests, headers:', JSON.stringify(headers));
         console.log('[support] Body:', JSON.stringify(body));
         
         const response = await fetch(url, {

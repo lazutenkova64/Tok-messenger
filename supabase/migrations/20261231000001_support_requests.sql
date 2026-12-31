@@ -42,10 +42,10 @@ CREATE TRIGGER trg_support_requests_updated_at
 -- RLS: anyone can INSERT (the form), only admins can SELECT/UPDATE/DELETE
 ALTER TABLE support_requests ENABLE ROW LEVEL SECURITY;
 
--- Users can INSERT their own requests
+-- ANYONE can INSERT (public + authenticated) — form submission doesn't need JWT
 CREATE POLICY support_insert_public ON support_requests
     FOR INSERT
-    TO authenticated
+    TO public
     WITH CHECK (true);
 
 -- Only admins can read all requests
