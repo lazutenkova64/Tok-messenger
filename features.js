@@ -697,3 +697,302 @@ async function checkLoadOlder() {
 
 window.loadChatsPreviews = loadChatsPreviews;
 window.checkLoadOlder = checkLoadOlder;
+
+// ========== HELP PANEL ==========
+
+/** FAQ data */
+const HELP_FAQ_DATA = [
+    {
+        id: 'account',
+        category: 'account',
+        question: 'Как восстановить пароль?',
+        answer: 'Откройте модальное окно входа, нажмите "Забыли пароль?", введите email вашей учётной записи. Мы отправим ссылку для сброса пароля. Если письмо не пришло — проверьте папку "Спам".'
+    },
+    {
+        id: 'account',
+        category: 'account',
+        question: 'Как изменить @ID (handle)?',
+        answer: 'Откройте настройки → Профиль → Уникальный @ID (handle). Введите новый идентификатор (символы: A-Za-z0-9_., длина до 20 символов). Он должен быть уникальным среди всех пользователей.'
+    },
+    {
+        id: 'account',
+        category: 'account',
+        question: 'Как удалить аккаунт?',
+        answer: 'На данный момент удаление аккаунта доступно через поддержку. Напишите нам в раздел "Помощь" → "Написать в поддержку" с запросом на удаление аккаунта.'
+    },
+    {
+        id: 'chats',
+        category: 'chats',
+        question: 'Как удалить чат?',
+        answer: 'Откройте чат, нажмите на кнопку профиля чата в шапке → "Удалить чат". Выберите "Удалить у себя" или "Удалить у всех". Это действие нельзя отменить.'
+    },
+    {
+        id: 'chats',
+        category: 'chats',
+        question: 'Как отметить чат непрочитанным?',
+        answer: 'Длительное нажатие на чат в списке открывает контекстное меню. Выберите "Отметить непрочитанным". Чат будет помечен синей точкой.'
+    },
+    {
+        id: 'media',
+        category: 'media',
+        question: 'Почему не загружаются фото/голосовые?',
+        answer: 'Убедитесь, что у вас стабильное интернет-соединение. Если проблема повторяется — попробуйте перезагрузить страницу. Максимальный размер файла: 50 МБ для фото, 10 МБ для аудио.'
+    },
+    {
+        id: 'media',
+        category: 'media',
+        question: 'Как отправить фото/аудио?',
+        answer: 'В поле ввода нажмите на иконку 📎. Выберите "Фото" для отправки изображения или "Аудио" для записи голосового сообщения. Для голосового — нажмите и удерживайте кнопку 🎤.'
+    },
+    {
+        id: 'settings',
+        category: 'settings',
+        question: 'Как поменять тему/фон?',
+        answer: 'Откройте настройки → Данные → Фон чата. Выберите один из предложенных вариантов или загрузите своё изображение. Также можно регулировать интенсивность эффекта стекла ползунком.'
+    },
+    {
+        id: 'settings',
+        category: 'settings',
+        question: 'Как настроить уведомления?',
+        answer: 'Настройки → Уведомления. Здесь можно включить/выключить глобальные уведомления, звук, вибрацию, а также настроить уведомления по отдельным чатам.'
+    },
+    {
+        id: 'errors',
+        category: 'errors',
+        question: 'Почему сайт не открывается без VPN?',
+        answer: 'Tok Web может требовать VPN из-за ограничений провайдера. Попробуйте включить VPN или использовать другое интернет-соединение. Если проблема сохраняется — сообщите о баге в разделе "Помощь".'
+    },
+    {
+        id: 'errors',
+        category: 'errors',
+        question: 'Сообщения не отправляются',
+        answer: 'Проверьте подключение к интернету. Если интернет стабильный — перезагрузите страницу. Если сообщение осталось с иконкой ⚠️ — нажмите на него и выберите "Повторить ещё раз".'
+    },
+    {
+        id: 'other',
+        category: 'other',
+        question: 'Как сообщить о баге?',
+        answer: 'Перейдите в раздел "Помощь" → "Сообщить о баге". Опишите проблему, при необходимости прикрепите скриншот. Мы рассмотрим ваше сообщение и исправим ошибку.'
+    }
+];
+
+/** Initialize help panel */
+function initHelpPanel() {
+    const faqList = document.getElementById('helpFAQList');
+    if (!faqList) return;
+    
+    faqList.innerHTML = '';
+    HELP_FAQ_DATA.forEach((faq, index) => {
+        const item = document.createElement('div');
+        item.className = 'help-faq-item';
+        item.dataset.category = faq.category;
+        item.dataset.id = faq.id;
+        item.innerHTML = `
+            <div class="help-faq-question" onclick="toggleHelpFAQ(this)">
+                <span class="help-faq-question-text">${faq.question}</span>
+                <span class="help-faq-arrow">▼</span>
+            </div>
+            <div class="help-faq-answer">
+                <div class="help-faq-answer-text">${faq.answer}</div>
+            </div>
+        `;
+        faqList.appendChild(item);
+    });
+}
+
+/** Toggle FAQ accordion */
+function toggleHelpFAQ(questionEl) {
+    const item = questionEl.parentElement;
+    const wasOpen = item.classList.contains('open');
+    
+    // Close all
+    document.querySelectorAll('.help-faq-item.open').forEach(el => {
+        el.classList.remove('open');
+    });
+    
+    // Toggle current
+    if (!wasOpen) {
+        item.classList.add('open');
+    }
+}
+
+/** Filter FAQ by search */
+function filterHelpFAQ() {
+    const searchInput = document.getElementById('helpSearchInput');
+    if (!searchInput) return;
+    
+    const searchTerm = searchInput.value.toLowerCase().trim();
+    const faqItems = document.querySelectorAll('.help-faq-item');
+    
+    faqItems.forEach(item => {
+        const question = item.querySelector('.help-faq-question-text').textContent.toLowerCase();
+        const answer = item.querySelector('.help-faq-answer-text').textContent.toLowerCase();
+        
+        if (searchTerm === '' || question.includes(searchTerm) || answer.includes(searchTerm)) {
+            item.style.display = '';
+        } else {
+            item.style.display = 'none';
+        }
+    });
+}
+
+/** Scroll to help section by category */
+function scrollToHelpSection(category) {
+    const faqItems = document.querySelectorAll('.help-faq-item');
+    let found = false;
+    
+    faqItems.forEach(item => {
+        if (item.dataset.category === category) {
+            item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            item.style.borderColor = 'rgba(74, 140, 255, 0.5)';
+            setTimeout(() => {
+                item.style.borderColor = '';
+            }, 2000);
+            found = true;
+        }
+    });
+    
+    if (!found) {
+        console.log('[help] No questions found for category:', category);
+    }
+}
+
+/** Open help panel */
+function openHelpPanel() {
+    const chatsList = document.getElementById('chatsList');
+    const helpPanel = document.getElementById('helpPanel');
+    const helpBtn = document.getElementById('helpBtn');
+    
+    if (chatsList) chatsList.style.display = 'none';
+    if (helpBtn) helpBtn.style.display = 'none';
+    if (helpPanel) helpPanel.classList.add('active');
+    
+    // Reset form if open
+    const contactForm = document.getElementById('helpContactForm');
+    const formSuccess = document.getElementById('helpFormSuccess');
+    if (contactForm) contactForm.classList.remove('active');
+    if (formSuccess) formSuccess.classList.remove('active');
+}
+
+/** Close help panel */
+function closeHelpPanel() {
+    const chatsList = document.getElementById('chatsList');
+    const helpPanel = document.getElementById('helpPanel');
+    const helpBtn = document.getElementById('helpBtn');
+    
+    if (chatsList) chatsList.style.display = '';
+    if (helpBtn) helpBtn.style.display = '';
+    if (helpPanel) helpPanel.classList.remove('active');
+    
+    // Reset form if open
+    const contactForm = document.getElementById('helpContactForm');
+    const formSuccess = document.getElementById('helpFormSuccess');
+    if (contactForm) contactForm.classList.remove('active');
+    if (formSuccess) formSuccess.classList.remove('active');
+}
+
+/** Open contact form with type */
+function openHelpContactForm(type) {
+    const contactForm = document.getElementById('helpContactForm');
+    const formSuccess = document.getElementById('helpFormSuccess');
+    const formLabel = document.getElementById('helpFormLabel');
+    const formTextarea = document.getElementById('helpFormTextarea');
+    
+    if (formSuccess) formSuccess.classList.remove('active');
+    
+    const labels = {
+        'message': 'Напишите сообщение',
+        'bug': 'Опишите баг',
+        'question': 'Задайте вопрос'
+    };
+    
+    if (formLabel) formLabel.textContent = labels[type] || labels['message'];
+    if (formTextarea) {
+        formTextarea.value = '';
+        formTextarea.placeholder = 'Опишите вашу проблему или вопрос...';
+    }
+    
+    if (contactForm) {
+        contactForm.classList.add('active');
+        contactForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    
+    // Reset file
+    const fileInput = document.getElementById('helpFormFileInput');
+    const preview = document.getElementById('helpFormPreview');
+    if (fileInput) fileInput.value = '';
+    if (preview) preview.style.display = 'none';
+}
+
+/** Handle file upload in help form */
+function handleHelpFormFile(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    const preview = document.getElementById('helpFormPreview');
+    const previewImg = document.getElementById('helpFormPreviewImg');
+    
+    if (file && file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            if (previewImg) previewImg.src = e.target.result;
+            if (preview) preview.style.display = 'flex';
+        };
+        reader.readAsDataURL(file);
+    }
+}
+
+/** Remove file from help form */
+function removeHelpFormFile() {
+    const fileInput = document.getElementById('helpFormFileInput');
+    const preview = document.getElementById('helpFormPreview');
+    
+    if (fileInput) fileInput.value = '';
+    if (preview) preview.style.display = 'none';
+}
+
+/** Submit help form (stub) */
+function submitHelpForm() {
+    const textarea = document.getElementById('helpFormTextarea');
+    const fileInput = document.getElementById('helpFormFileInput');
+    const contactForm = document.getElementById('helpContactForm');
+    const formSuccess = document.getElementById('helpFormSuccess');
+    
+    // Validation
+    if (!textarea || !textarea.value.trim()) {
+        alert('Пожалуйста, введите сообщение');
+        return;
+    }
+    
+    // Collect data
+    const formData = {
+        text: textarea.value.trim(),
+        hasFile: fileInput && fileInput.files.length > 0,
+        username: currentUser ? currentUser.name : 'Unknown',
+        handle: currentUser ? currentUser.handle : '',
+        timestamp: new Date().toISOString()
+    };
+    
+    console.log('[help] Form submitted:', formData);
+    
+    // Show success
+    if (contactForm) contactForm.classList.remove('active');
+    if (formSuccess) formSuccess.classList.add('active');
+    
+    // Reset form
+    if (textarea) textarea.value = '';
+    if (fileInput) fileInput.value = '';
+    const preview = document.getElementById('helpFormPreview');
+    if (preview) preview.style.display = 'none';
+}
+
+// Export help functions
+window.openHelpPanel = openHelpPanel;
+window.closeHelpPanel = closeHelpPanel;
+window.toggleHelpFAQ = toggleHelpFAQ;
+window.filterHelpFAQ = filterHelpFAQ;
+window.scrollToHelpSection = scrollToHelpSection;
+window.openHelpContactForm = openHelpContactForm;
+window.handleHelpFormFile = handleHelpFormFile;
+window.removeHelpFormFile = removeHelpFormFile;
+window.submitHelpForm = submitHelpForm;
