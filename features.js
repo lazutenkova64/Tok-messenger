@@ -908,11 +908,16 @@ function showSidebarPanel(panelName) {
 function openHelpPanel() {
     showSidebarPanel('support');
     
+    // Show admin button if needed
+    if (typeof updateAdminUI === 'function') { updateAdminUI(); }
+    
     // Reset form if open
     const contactForm = document.getElementById('helpContactForm');
     const formSuccess = document.getElementById('helpFormSuccess');
     if (contactForm) contactForm.classList.remove('active');
     if (formSuccess) formSuccess.classList.remove('active');
+    
+    console.log('[help] openHelpPanel called, currentUser:', currentUser ? { id: currentUser.id, is_admin: currentUser.is_admin } : null);
 }
 
 /** Close help panel */

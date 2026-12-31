@@ -6839,13 +6839,16 @@
         /** Update admin UI elements (show/hide admin-only buttons) */
         function updateAdminUI() {
             const adminBtn = document.getElementById('adminSupportButton');
+            console.log('[admin] updateAdminUI called, adminBtn found:', !!adminBtn, 'currentUser:', currentUser ? { is_admin: currentUser.is_admin } : null);
             if (!adminBtn) return;
             
             if (currentUser && currentUser.is_admin) {
                 adminBtn.style.display = 'block';
+                console.log('[admin] Showing admin button');
                 updateAdminBadge();
             } else {
                 adminBtn.style.display = 'none';
+                console.log('[admin] Hiding admin button');
             }
         }
 
