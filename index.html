@@ -5287,10 +5287,13 @@
                         const grouped = {};
                         msgReactions.forEach(r => {
                             if (!grouped[r.emoji]) {
-                                grouped[r.emoji] = { count: 0, isMine: false, latest: 0 };
+                                grouped[r.emoji] = { count: 0, isMine: false, latest: 0, users: new Set() };
                             }
-                            grouped[r.emoji].count++;
-                            if (r.user_id === currentUser.id) grouped[r.emoji].isMine = true;
+                            // Считаем только уникальных user_id (нормализованных)
+                            grouped[r.emoji].users.add(normalizeUserId(r.user_id));
+                            grouped[r.emoji].count = grouped[r.emoji].users.size;
+                            // Помечаем как "моя", если текущий пользователь уже поставил эту реакцию
+                            if (isMyReaction(r.user_id)) grouped[r.emoji].isMine = true;
                             const t = r.created_at ? new Date(r.created_at).getTime() : 0;
                             if (t > grouped[r.emoji].latest) grouped[r.emoji].latest = t;
                         });
@@ -5610,6 +5613,7 @@
                 if (payload.eventType === 'INSERT') {
                     const r = payload.new;
                     if (!messageReactions[r.message_id]) messageReactions[r.message_id] = [];
+                    // Проверяем, нет ли уже такой реакции в кэше
                     if (messageReactions[r.message_id].some(x => x.id === r.id)) return;
                     messageReactions[r.message_id].push(r);
                     if (currentChat) updateMessageReactions(r.message_id);

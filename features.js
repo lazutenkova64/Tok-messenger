@@ -130,6 +130,112 @@ function forwardMessageToChat(chatId) {
             messageToForward = null;
         }
 
+// ========== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ДЛЯ РЕАКЦИЙ ==========
+
+/** Нормализация user_id: приводим к строке и убираем пробелы */
+function normalizeUserId(id) {
+    return String(id || '').trim();
+}
+
+/** Проверяет, принадлежит ли реакция текущему пользователю */
+function isMyReaction(userId) {
+    if (!currentUser || !userId) return false;
+    return normalizeUserId(userId) === normalizeUserId(currentUser.id);
+}
+
+/** Ищет реакцию пользователя на сообщение в локальном кэше */
+function findMyReactionOnMessage(messageId, emoji) {
+    if (!messageReactions[messageId]) return null;
+    const currentUserId = normalizeUserId(currentUser.id);
+    return messageReactions[messageId].find(r =>
+        normalizeUserId(r.user_id) === currentUserId && r.emoji === emoji
+    ) || null;
+}
+
+/**
+ * Переключает реакцию на сообщении (toggle).
+ * Реализован по принципу Telegram: один пользователь → одна реакция на сообщение.
+ */
+async function toggleReaction(messageId, emoji) {
+    if (!currentUser || !messageId) return;
+
+    const currentUserId = normalizeUserId(currentUser.id);
+
+    // Шаг 1: Проверяем БД — есть ли уже реакция этого пользователя с ЭТИМ emoji
+    try {
+        const { data: dbReaction } = await db
+            .from('reactions')
+            .select('id, message_id, user_id, emoji, created_at')
+            .eq('message_id', messageId)
+            .eq('user_id', currentUser.id)
+            .eq('emoji', emoji)
+            .limit(1);
+
+        if (dbReaction && dbReaction.length > 0) {
+            // Реакция УЖЕ есть в БД — удаляем (toggle OFF)
+            const reaction = dbReaction[0];
+
+            // Оптимистично убираем из UI
+            if (messageReactions[messageId]) {
+                messageReactions[messageId] = messageReactions[messageId].filter(r => r.id !== reaction.id);
+            }
+            if (currentChat) updateMessageReactions(messageId);
+
+            // Удаляем в БД
+            await db.from('reactions').delete().eq('id', reaction.id);
+            console.log('[reactions] removed:', emoji, 'on message', messageId);
+            return;
+        }
+    } catch (e) {
+        console.warn('[reactions] check existing error:', e);
+    }
+
+    // Шаг 2: Реакции с этим emoji нет — проверяем, есть ли ДРУГАЯ реакция на это сообщение
+    // (удаляем старую, если есть — один пользователь → одна реакция)
+    try {
+        const { data: otherReactions } = await db
+            .from('reactions')
+            .select('id')
+            .eq('message_id', messageId)
+            .eq('user_id', currentUser.id);
+
+        if (otherReactions && otherReactions.length > 0) {
+            for (const old of otherReactions) {
+                await db.from('reactions').delete().eq('id', old.id);
+                // Убираем из локального кэша
+                if (messageReactions[messageId]) {
+                    messageReactions[messageId] = messageReactions[messageId].filter(r => r.id !== old.id);
+                }
+            }
+        }
+    } catch (e) {
+        console.warn('[reactions] remove old reaction error:', e);
+    }
+
+    // Шаг 3: Добавляем новую реакцию в БД
+    try {
+        const { data, error } = await db.from('reactions').insert([{
+            message_id: messageId,
+            user_id: currentUser.id,
+            emoji: emoji
+        }]).select();
+
+        if (error) {
+            console.warn('[reactions] insert error:', error);
+            return;
+        }
+
+        if (data && data[0]) {
+            if (!messageReactions[messageId]) messageReactions[messageId] = [];
+            messageReactions[messageId].push(data[0]);
+            if (currentChat) updateMessageReactions(messageId);
+            console.log('[reactions] added:', emoji, 'on message', messageId);
+        }
+    } catch (e) {
+        console.warn('[reactions] insert exception:', e);
+    }
+}
+
 async function loadReactionsForChat(chatId) {
             if (!currentUser || !chatId) return;
             try {
@@ -139,9 +245,20 @@ async function loadReactionsForChat(chatId) {
                     .in('message_id', (messages[chatId] || []).map(m => m.id));
                 if (error) { console.warn('[reactions] load error:', error); return; }
                 
+                // Очищаем кэш реакций для сообщений этого чата
                 (messages[chatId] || []).forEach(m => { delete messageReactions[m.id]; });
                 
+                // Дедупликация: один пользователь → одна реакция на сообщение (последний по created_at)
+                const deduped = {};
                 (data || []).forEach(r => {
+                    const key = r.message_id + '|' + normalizeUserId(r.user_id);
+                    if (!deduped[key] || new Date(r.created_at) > new Date(deduped[key].created_at)) {
+                        deduped[key] = r;
+                    }
+                });
+                
+                // Загружаем дедуплицированные реакции
+                Object.values(deduped).forEach(r => {
                     if (!messageReactions[r.message_id]) messageReactions[r.message_id] = [];
                     messageReactions[r.message_id].push(r);
                 });
@@ -166,9 +283,14 @@ function updateMessageReactions(messageId) {
             if (msgReactions.length > 0) {
                 const grouped = {};
                 msgReactions.forEach(r => {
-                    if (!grouped[r.emoji]) grouped[r.emoji] = { count: 0, isMine: false, latest: 0 };
-                    grouped[r.emoji].count++;
-                    if (r.user_id === currentUser.id) grouped[r.emoji].isMine = true;
+                    if (!grouped[r.emoji]) {
+                        grouped[r.emoji] = { count: 0, isMine: false, latest: 0, users: new Set() };
+                    }
+                    // Считаем только уникальных user_id (нормализованных)
+                    grouped[r.emoji].users.add(normalizeUserId(r.user_id));
+                    grouped[r.emoji].count = grouped[r.emoji].users.size;
+                    // Помечаем как "моя", если текущий пользователь уже поставил эту реакцию
+                    if (isMyReaction(r.user_id)) grouped[r.emoji].isMine = true;
                     const t = r.created_at ? new Date(r.created_at).getTime() : 0;
                     if (t > grouped[r.emoji].latest) grouped[r.emoji].latest = t;
                 });
@@ -193,57 +315,6 @@ function updateMessageReactions(messageId) {
                 }
             } else if (reactionsHtml) {
                 msgEl.insertAdjacentHTML('beforeend', reactionsHtml);
-            }
-        }
-
-async function toggleReaction(messageId, emoji) {
-            if (!currentUser || !messageId) return;
-            if (!messageReactions[messageId]) messageReactions[messageId] = [];
-            
-            const existing = messageReactions[messageId].find(r => r.user_id === currentUser.id && r.emoji === emoji);
-            
-            if (existing) {
-                // Оптимистично удалить из UI
-                messageReactions[messageId] = messageReactions[messageId].filter(r => r.id !== existing.id);
-                if (currentChat) updateMessageReactions(messageId);
-                
-                // Затем удалить в БД
-                try {
-                    await db.from('reactions').delete().eq('id', existing.id);
-                } catch (e) {
-                    console.warn('[reactions] delete error:', e);
-                    // Откат при ошибке
-                    messageReactions[messageId].push(existing);
-                    if (currentChat) updateMessageReactions(messageId);
-                }
-            } else {
-                // Оптимистично добавить в UI (tempId)
-                const tempId = 'temp_' + Date.now();
-                const tempReaction = { id: tempId, message_id: messageId, user_id: currentUser.id, emoji: emoji, created_at: new Date().toISOString() };
-                messageReactions[messageId].push(tempReaction);
-                if (currentChat) updateMessageReactions(messageId);
-                
-                // Затем сохранить в БД
-                try {
-                    const { data, error } = await db.from('reactions').insert([{
-                        message_id: messageId, user_id: currentUser.id, emoji: emoji
-                    }]).select();
-                    if (error) {
-                        console.warn('[reactions] insert error:', error);
-                        messageReactions[messageId] = messageReactions[messageId].filter(r => r.id !== tempId);
-                        if (currentChat) updateMessageReactions(messageId);
-                        return;
-                    }
-                    if (data && data[0]) {
-                        // Заменить tempId на реальный id
-                        const idx = messageReactions[messageId].findIndex(r => r.id === tempId);
-                        if (idx !== -1) messageReactions[messageId][idx] = data[0];
-                    }
-                } catch (e) {
-                    console.warn('[reactions] insert exception:', e);
-                    messageReactions[messageId] = messageReactions[messageId].filter(r => r.id !== tempId);
-                    if (currentChat) updateMessageReactions(messageId);
-                }
             }
         }
 
