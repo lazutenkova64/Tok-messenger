@@ -859,13 +859,14 @@ function scrollToHelpSection(category) {
 
 /**
  * Единая функция переключения панелей сайдбара.
- * Всегда открыта только ОДНА панель: 'chats' | 'profile' | 'settings' | 'support'.
+ * Всегда открыта только ОДНА панель: 'chats' | 'profile' | 'settings' | 'support' | 'support-requests'.
  */
 function showSidebarPanel(panelName) {
     const chatsList = document.getElementById('chatsList');
     const profileSidebar = document.getElementById('profileInSidebar');
     const settingsPanel = document.getElementById('settingsPanel');
     const helpPanel = document.getElementById('helpPanel');
+    const supportRequestsPanel = document.getElementById('supportRequestsPanel');
     const searchBar = document.querySelector('.search-bar');
     const helpBtn = document.getElementById('helpBtn');
     
@@ -874,6 +875,7 @@ function showSidebarPanel(panelName) {
     if (profileSidebar) profileSidebar.style.display = 'none';
     if (settingsPanel) settingsPanel.classList.remove('active');
     if (helpPanel) helpPanel.classList.remove('active');
+    if (supportRequestsPanel) supportRequestsPanel.classList.remove('active');
     if (searchBar) searchBar.style.display = 'none';
     if (helpBtn) helpBtn.style.display = 'none';
     
@@ -892,6 +894,9 @@ function showSidebarPanel(panelName) {
             break;
         case 'support':
             if (helpPanel) helpPanel.classList.add('active');
+            break;
+        case 'support-requests':
+            if (supportRequestsPanel) supportRequestsPanel.classList.add('active');
             break;
     }
     
@@ -919,6 +924,11 @@ function closeHelpPanel() {
     const formSuccess = document.getElementById('helpFormSuccess');
     if (contactForm) contactForm.classList.remove('active');
     if (formSuccess) formSuccess.classList.remove('active');
+    
+    // Update badge when returning to chats
+    if (currentUser && currentUser.is_admin && typeof updateAdminBadge === 'function') {
+        updateAdminBadge();
+    }
 }
 
 /** Open contact form */
@@ -952,7 +962,7 @@ function openHelpContactForm() {
     if (previews) previews.style.display = 'none';
 }
 
-/** Compress image to JPEG blob */
+/** Compress image to JPEG blob — adaptive quality based on original size */
 function compressImage(file, maxWidth, quality) {
     return new Promise((resolve) => {
         const reader = new FileReader();
@@ -970,9 +980,19 @@ function compressImage(file, maxWidth, quality) {
                 canvas.height = h;
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, w, h);
+                
+                // Adaptive quality: smaller quality for larger originals
+                let q = quality || 0.7;
+                const originalSize = file.size;
+                if (originalSize > 2000000) {
+                    q = 0.5; // > 2MB → aggressive compression
+                } else if (originalSize > 1000000) {
+                    q = 0.6; // > 1MB → moderate compression
+                }
+                
                 canvas.toBlob(function(blob) {
                     resolve(blob);
-                }, 'image/jpeg', quality || 0.7);
+                }, 'image/jpeg', q);
             };
             img.src = e.target.result;
         };
@@ -1096,7 +1116,23 @@ function closeHelpLightbox() {
     lightbox.classList.remove('active');
 }
 
-/** Submit help form */
+/** Upload single photo to Supabase Storage, return public URL */
+async function uploadSupportPhoto(blob, index) {
+    const fileName = 'support/' + currentUser.id + '/' + Date.now() + '_' + index + '.jpg';
+    const { error: uploadError } = await db.storage
+        .from('chat-images')
+        .upload(fileName, blob, { contentType: 'image/jpeg', upsert: false });
+    
+    if (uploadError) {
+        console.warn('[support] upload error:', uploadError);
+        return null;
+    }
+    
+    const { data: urlData } = db.storage.from('chat-images').getPublicUrl(fileName);
+    return urlData ? urlData.publicUrl : null;
+}
+
+/** Submit help form — saves to Supabase support_requests table */
 async function submitHelpForm() {
     const textarea = document.getElementById('helpFormTextarea');
     const topicSelect = document.getElementById('helpFormTopic');
@@ -1104,13 +1140,14 @@ async function submitHelpForm() {
     const contactForm = document.getElementById('helpContactForm');
     const formSuccess = document.getElementById('helpFormSuccess');
     const formError = document.getElementById('helpFormError');
+    const submitBtn = document.getElementById('helpFormSubmitBtn');
     
     // Validation
-    if (formError) formError.style.display = 'none';
+    if (formError) { formError.style.display = 'none'; formError.textContent = ''; }
     
     const text = textarea ? textarea.value.trim() : '';
     const telegram = telegramInput ? telegramInput.value.trim() : '';
-    const topic = topicSelect ? topicSelect.value : 'bug';
+    const topic = topicSelect ? topicSelect.value : 'question';
     
     if (!text && helpFormFiles.length === 0) {
         if (formError) {
@@ -1128,37 +1165,318 @@ async function submitHelpForm() {
         return;
     }
     
-    // Collect data
-    const formData = {
-        topic: topic,
-        text: text,
-        telegram: telegram,
-        photos: helpFormFiles.length,
-        username: currentUser ? currentUser.name : 'Unknown',
-        handle: currentUser ? currentUser.handle : '',
-        timestamp: new Date().toISOString()
-    };
-    
-    console.log('[help] Form submitted:', formData);
-    
-    // Show success
-    if (contactForm) contactForm.classList.remove('active');
-    if (formSuccess) formSuccess.classList.add('active');
-    
-    // Reset form
-    if (textarea) textarea.value = '';
-    if (telegramInput) telegramInput.value = '';
-    if (topicSelect) topicSelect.selectedIndex = 0;
-    updateHelpFormCounter();
-    
-    // Clean up file URLs
-    helpFormFiles.forEach(f => URL.revokeObjectURL(f.url));
-    helpFormFiles = [];
-    const previews = document.getElementById('helpFormPreviews');
-    if (previews) {
-        previews.style.display = 'none';
-        previews.innerHTML = '';
+    // Block button during submission
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Отправка...';
     }
+    
+    try {
+        // Upload photos to Storage
+        const photoUrls = [];
+        for (let i = 0; i < helpFormFiles.length; i++) {
+            const url = await uploadSupportPhoto(helpFormFiles[i].file, i);
+            if (url) photoUrls.push(url);
+        }
+        
+        // Save to support_requests
+        const { data: request, error: insertError } = await db
+            .from('support_requests')
+            .insert([{
+                topic: topic,
+                text: text || null,
+                telegram: telegram,
+                photos: photoUrls,
+                user_id: currentUser.id,
+                username: currentUser.name,
+                handle: currentUser.handle || '',
+                email: currentUser.email || null,
+                status: 'new'
+            }])
+            .select()
+            .single();
+        
+        if (insertError) {
+            throw insertError;
+        }
+        
+        console.log('[support] Request saved:', request);
+        
+        // Update admin badge
+        if (currentUser && currentUser.is_admin && typeof updateAdminBadge === 'function') {
+            updateAdminBadge();
+        }
+        
+        // Show success
+        if (contactForm) contactForm.classList.remove('active');
+        if (formSuccess) formSuccess.classList.add('active');
+        
+        // Reset form
+        if (textarea) textarea.value = '';
+        if (telegramInput) telegramInput.value = '';
+        if (topicSelect) topicSelect.selectedIndex = 0;
+        updateHelpFormCounter();
+        
+        // Clean up file URLs
+        helpFormFiles.forEach(f => URL.revokeObjectURL(f.url));
+        helpFormFiles = [];
+        const previews = document.getElementById('helpFormPreviews');
+        if (previews) {
+            previews.style.display = 'none';
+            previews.innerHTML = '';
+        }
+        
+    } catch (e) {
+        console.error('[support] submit error:', e);
+        if (formError) {
+            formError.textContent = 'Ошибка отправки. Попробуйте ещё раз.';
+            formError.style.display = 'block';
+        }
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Отправить';
+        }
+    }
+}
+
+// ========== SUPPORT REQUESTS (ADMIN PANEL) ==========
+
+let supportRequestsData = [];
+let supportRequestsFilter = 'all'; // 'all' | 'new'
+
+/** Load all support requests from Supabase */
+async function loadSupportRequests() {
+    if (!currentUser || !currentUser.is_admin) return;
+    
+    try {
+        const { data, error } = await db
+            .from('support_requests')
+            .select('*')
+            .order('created_at', { ascending: false });
+        
+        if (error) {
+            console.warn('[support-requests] load error:', error);
+            return;
+        }
+        
+        supportRequestsData = data || [];
+        renderSupportRequests();
+    } catch (e) {
+        console.warn('[support-requests] load exception:', e);
+    }
+}
+
+/** Get topic label */
+function getTopicLabel(topic) {
+    const labels = {
+        bug: '🐛 Баг / Ошибка',
+        question: '💡 Вопрос',
+        suggestion: '💬 Предложение',
+        other: '📋 Другое'
+    };
+    return labels[topic] || topic;
+}
+
+/** Get status label */
+function getStatusLabel(status) {
+    const labels = {
+        new: '🔴 Новый',
+        in_progress: '🟡 В работе',
+        done: '🟢 Завершён'
+    };
+    return labels[status] || status;
+}
+
+/** Get status CSS class */
+function getStatusClass(status) {
+    const classes = {
+        new: 'status-new',
+        in_progress: 'status-in-progress',
+        done: 'status-done'
+    };
+    return classes[status] || '';
+}
+
+/** Render support requests list */
+function renderSupportRequests() {
+    const container = document.getElementById('supportRequestsList');
+    if (!container) return;
+    
+    // Filter
+    let filtered = supportRequestsData;
+    if (supportRequestsFilter === 'new') {
+        filtered = supportRequestsData.filter(r => r.status === 'new');
+    }
+    
+    if (filtered.length === 0) {
+        container.innerHTML = '<div class="empty-state">Нет обращений</div>';
+        return;
+    }
+    
+    container.innerHTML = '';
+    filtered.forEach(request => {
+        const div = document.createElement('div');
+        div.className = 'support-request-item';
+        div.dataset.id = request.id;
+        
+        const timeStr = request.created_at 
+            ? new Date(request.created_at).toLocaleString('ru-RU', { 
+                day: '2-digit', month: '2-digit', year: 'numeric', 
+                hour: '2-digit', minute: '2-digit' 
+            }) : '';
+        
+        const photosHtml = (request.photos && request.photos.length > 0)
+            ? `<div class="support-request-photos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                    ${request.photos.map((url, i) => 
+                        `<img src="${url}" class="support-request-photo-thumb" onclick="openSupportRequestLightbox('${url}')" alt="Фото ${i+1}" style="width:60px;height:60px;object-fit:cover;border-radius:8px;cursor:pointer;">`
+                    ).join('')}
+               </div>`
+            : '';
+        
+        const textHtml = request.text 
+            ? `<div class="support-request-text" style="margin:8px 0;padding:10px;background:rgba(255,255,255,0.04);border-radius:8px;font-size:14px;line-height:1.5;white-space:pre-wrap;max-height:150px;overflow-y:auto;">${escapeHtml(request.text)}</div>`
+            : '';
+        
+        div.innerHTML = `
+            <div class="support-request-header">
+                <div class="support-request-meta">
+                    <span class="support-request-topic">${getTopicLabel(request.topic)}</span>
+                    <span class="support-request-status ${getStatusClass(request.status)}" onclick="cycleSupportRequestStatus(${request.id})" style="cursor:pointer;" title="Нажмите для смены статуса">${getStatusLabel(request.status)}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <span class="support-request-time" style="font-size:11px;color:var(--text-secondary);">${timeStr}</span>
+                    <button class="support-request-delete-btn" onclick="deleteSupportRequest(${request.id})" title="Удалить" style="background:transparent;border:none;color:var(--accent-red);font-size:16px;cursor:pointer;padding:4px;border-radius:6px;transition:background 0.2s;">🗑</button>
+                </div>
+            </div>
+            ${textHtml}
+            ${photosHtml}
+            <div class="support-request-user" style="margin-top:8px;font-size:13px;color:var(--text-secondary);">
+                <span>👤 ${escapeHtml(request.username)} (@${escapeHtml(request.handle)})</span>
+                ${request.telegram ? `<span style="margin-left:8px;">📱 ${escapeHtml(request.telegram)}</span>` : ''}
+                ${request.email ? `<span style="margin-left:8px;">📧 ${escapeHtml(request.email)}</span>` : ''}
+            </div>
+        `;
+        
+        container.appendChild(div);
+    });
+}
+
+/** Cycle support request status: new → in_progress → done → new */
+async function cycleSupportRequestStatus(requestId) {
+    const request = supportRequestsData.find(r => r.id === requestId);
+    if (!request) return;
+    
+    const statusOrder = ['new', 'in_progress', 'done'];
+    const currentIdx = statusOrder.indexOf(request.status);
+    const newStatus = statusOrder[(currentIdx + 1) % statusOrder.length];
+    
+    try {
+        const { error } = await db
+            .from('support_requests')
+            .update({ status: newStatus })
+            .eq('id', requestId);
+        
+        if (error) throw error;
+        
+        request.status = newStatus;
+        renderSupportRequests();
+        console.log('[support-requests] status updated:', requestId, '→', newStatus);
+    } catch (e) {
+        console.error('[support-requests] status update error:', e);
+        alert('Ошибка при обновлении статуса');
+    }
+}
+
+/** Delete support request + photos from Storage */
+async function deleteSupportRequest(requestId) {
+    const request = supportRequestsData.find(r => r.id === requestId);
+    if (!request) return;
+    
+    if (!confirm('Удалить обращение и все прикреплённые фото?')) return;
+    
+    try {
+        // Delete photos from Storage
+        if (request.photos && request.photos.length > 0) {
+            const paths = request.photos.map(url => {
+                try {
+                    const urlObj = new URL(url);
+                    const path = urlObj.pathname.replace(/^\//, '');
+                    return path;
+                } catch {
+                    return null;
+                }
+            }).filter(Boolean);
+            
+            if (paths.length > 0) {
+                const { error: storageError } = await db.storage
+                    .from('chat-images')
+                    .remove(paths);
+                if (storageError) {
+                    console.warn('[support-requests] delete photos error:', storageError);
+                }
+            }
+        }
+        
+        // Delete the request from DB
+        const { error: dbError } = await db
+            .from('support_requests')
+            .delete()
+            .eq('id', requestId);
+        
+        if (dbError) throw dbError;
+        
+        // Remove from local data
+        supportRequestsData = supportRequestsData.filter(r => r.id !== requestId);
+        renderSupportRequests();
+        
+        // Update admin badge
+        if (typeof updateAdminBadge === 'function') {
+            updateAdminBadge();
+        }
+        
+        console.log('[support-requests] deleted:', requestId);
+    } catch (e) {
+        console.error('[support-requests] delete error:', e);
+        alert('Ошибка при удалении обращения');
+    }
+}
+
+/** Open lightbox for support request photo */
+function openSupportRequestLightbox(src) {
+    const lightbox = document.getElementById('supportRequestLightbox');
+    const img = document.getElementById('supportRequestLightboxImg');
+    if (!lightbox) return;
+    if (img) img.src = src;
+    lightbox.classList.add('active');
+}
+
+/** Filter support requests by status */
+function filterSupportRequests(filter) {
+    supportRequestsFilter = filter;
+    
+    // Update filter buttons
+    document.querySelectorAll('.support-filter-btn').forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.dataset.filter === filter) {
+            btn.classList.add('active');
+        }
+    });
+    
+    renderSupportRequests();
+}
+
+/** Open support requests admin panel */
+function openSupportRequestsPanel() {
+    if (!currentUser || !currentUser.is_admin) return;
+    showSidebarPanel('support-requests');
+    loadSupportRequests();
+    updateAdminBadge();
+}
+
+/** Close support requests panel */
+function closeSupportRequestsPanel() {
+    showSidebarPanel('chats');
 }
 
 // Export sidebar panel and help functions
@@ -1175,3 +1493,13 @@ window.updateHelpFormCounter = updateHelpFormCounter;
 window.openHelpLightbox = openHelpLightbox;
 window.closeHelpLightbox = closeHelpLightbox;
 window.submitHelpForm = submitHelpForm;
+window.uploadSupportPhoto = uploadSupportPhoto;
+
+// Export support requests (admin) functions
+window.loadSupportRequests = loadSupportRequests;
+window.cycleSupportRequestStatus = cycleSupportRequestStatus;
+window.deleteSupportRequest = deleteSupportRequest;
+window.openSupportRequestLightbox = openSupportRequestLightbox;
+window.filterSupportRequests = filterSupportRequests;
+window.openSupportRequestsPanel = openSupportRequestsPanel;
+window.closeSupportRequestsPanel = closeSupportRequestsPanel;
