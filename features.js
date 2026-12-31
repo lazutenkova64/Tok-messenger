@@ -1426,11 +1426,17 @@ function cleanupOldResolvedRequests() {
         r.status === 'done' && r.created_at && new Date(r.created_at) < cutoff
     );
     
-    if (oldDone.length === 0) return;
+    // Also clean cancelled requests older than 14 days
+    const oldCancelled = supportRequestsData.filter(r => 
+        r.status === 'cancelled' && r.cancelled_at && new Date(r.cancelled_at) < cutoff
+    );
     
-    console.log('[support-requests] Cleaning up', oldDone.length, 'old resolved requests');
+    const toClean = [...oldDone, ...oldCancelled];
+    if (toClean.length === 0) return;
     
-    oldDone.forEach(async (request) => {
+    console.log('[support-requests] Cleaning up', toClean.length, 'old resolved requests');
+    
+    toClean.forEach(async (request) => {
         try {
             if (request.photos && request.photos.length > 0) {
                 const paths = request.photos.map(url => {
@@ -1496,10 +1502,37 @@ async function loadMySupportRequests() {
             return;
         }
         
-        renderMySupportRequests(data || []);
+        // Cache for context menu
+        myRequestsCache = data || [];
+        
+        renderMySupportRequests(myRequestsCache);
+        
+        // Update badge after loading
+        updateMyRequestsBadge();
     } catch (e) {
         console.warn('[my-requests] load exception:', e);
     }
+}
+
+/** Update badge for "Мои обращения" button */
+async function updateMyRequestsBadge() {
+    if (!currentUser) return;
+    const badge = document.getElementById('myRequestsBadge');
+    if (!badge) return;
+    try {
+        const { count, error } = await db
+            .from('support_requests')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', currentUser.id)
+            .eq('has_unread_reply', true);
+        if (error) return;
+        if (count > 0) {
+            badge.textContent = count;
+            badge.style.display = 'inline';
+        } else {
+            badge.style.display = 'none';
+        }
+    } catch(e) {}
 }
 
 /** Get topic label */
@@ -1517,8 +1550,10 @@ function getTopicLabel(topic) {
 function getStatusLabel(status) {
     const labels = {
         new: '🔴 Новый',
-        in_progress: '🟡 В работе',
-        done: '🟢 Завершён'
+        in_progress: '🟡 Уточняем',
+        done: '🟢 Завершён',
+        cancelled: '🟠 Отменён',
+        deleted: '⚫ Удалён'
     };
     return labels[status] || status;
 }
@@ -1528,7 +1563,9 @@ function getStatusClass(status) {
     const classes = {
         new: 'status-new',
         in_progress: 'status-in-progress',
-        done: 'status-done'
+        done: 'status-done',
+        cancelled: 'status-cancelled',
+        deleted: 'status-deleted'
     };
     return classes[status] || '';
 }
@@ -1629,6 +1666,15 @@ function renderSupportRequests() {
                 ? `<div class="admin-reply-box" style="margin-top:8px;padding:10px;background:rgba(0,122,255,0.1);border:1px solid rgba(0,122,255,0.3);border-radius:8px;font-size:13px;line-height:1.5;">
                         <div style="font-size:11px;color:var(--accent-blue);margin-bottom:4px;font-weight:600;">💬 Ответ администратора</div>
                         ${escapeHtml(request.admin_reply)}
+                        ${request.reply_photos && request.reply_photos.length > 0 ? `<div style="display:flex;gap:6px;margin-top:6px;">${request.reply_photos.map((url, i) => `<img src="${url}" style="width:50px;height:50px;object-fit:cover;border-radius:6px;cursor:pointer;" onclick="openSupportPhotoViewer('${url}')">`).join('')}</div>` : ''}
+                   </div>`
+                : '';
+            
+            const clientReplyHtml = request.client_reply
+                ? `<div class="client-reply-box" style="margin-top:8px;padding:10px;background:rgba(40,40,40,0.6);border:1px solid rgba(255,255,255,0.1);border-radius:8px;font-size:13px;line-height:1.5;">
+                        <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">👤 Ответ клиента</div>
+                        ${escapeHtml(request.client_reply)}
+                        ${request.client_reply_photos && request.client_reply_photos.length > 0 ? `<div style="display:flex;gap:6px;margin-top:6px;">${request.client_reply_photos.map((url, i) => `<img src="${url}" style="width:50px;height:50px;object-fit:cover;border-radius:6px;cursor:pointer;" onclick="openSupportPhotoViewer('${url}')">`).join('')}</div>` : ''}
                    </div>`
                 : '';
             
@@ -1639,10 +1685,11 @@ function renderSupportRequests() {
                         <span class="support-request-status ${getStatusClass(request.status)}" onclick="event.stopPropagation();cycleSupportRequestStatus(${request.id})" style="cursor:pointer;" title="Нажмите для смены статуса">${getStatusLabel(request.status)}</span>
                         <span class="support-request-time" style="font-size:11px;color:var(--text-secondary);margin-left:auto;">${timeStr}</span>
                     </div>
-                    <div style="font-size:12px;color:var(--text-secondary);margin:4px 0;">${escapeHtml(request.username)} (@${escapeHtml(request.handle || 'anon')})</div>
+                    <div class="request-user-info">${escapeHtml(request.username)} (@${escapeHtml(request.handle || 'anon')})</div>
                     ${textHtml}
                     ${photosHtml}
                     ${adminReplyHtml}
+                    ${clientReplyHtml}
                     ${request.reply_text ? `<div class="user-reply-box" style="margin-top:8px;padding:10px;background:rgba(40,40,40,0.6);border:1px solid rgba(255,255,255,0.1);border-radius:8px;font-size:13px;line-height:1.5;"><div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">👤 Ответ пользователя</div>${escapeHtml(request.reply_text)}${request.reply_photos && request.reply_photos.length > 0 ? `<div style="display:flex;gap:6px;margin-top:6px;">${request.reply_photos.map((url, i) => `<img src="${url}" style="width:50px;height:50px;object-fit:cover;border-radius:6px;cursor:pointer;" onclick="openSupportPhotoViewer('${url}')">`).join('')}</div>` : ''}</div>` : ''}
                 </div>
             `;
@@ -2215,6 +2262,20 @@ function renderMySupportRequests(requests) {
             ? new Date(request.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
             : '';
         
+        const readIndicator = request.has_unread_reply 
+            ? '<span class="read-indicator" title="Непрочитанный ответ"></span>' 
+            : '';
+        
+        const statusClass = getStatusClass(request.status);
+        
+        // Cancelled badge
+        const cancelledBadge = request.status === 'cancelled' && request.cancelled_at
+            ? `<span class="status-cancelled" style="margin-left:6px;">Отменён</span>`
+            : '';
+        
+        // Deleted style
+        const deletedStyle = request.status === 'deleted' ? 'opacity:0.5;text-decoration:line-through;' : '';
+        
         const adminReplyHtml = request.admin_reply
             ? `<div class="admin-reply-box" style="margin-top:8px;padding:10px;background:rgba(0,122,255,0.1);border:1px solid rgba(0,122,255,0.3);border-radius:8px;font-size:13px;line-height:1.5;">
                     <div style="font-size:11px;color:var(--accent-blue);margin-bottom:4px;font-weight:600;">💬 Ответ администратора</div>
@@ -2223,16 +2284,49 @@ function renderMySupportRequests(requests) {
                </div>`
             : '';
         
+        // Client reply display (if client previously replied)
+        const clientReplyHtml = request.client_reply
+            ? `<div class="client-reply-box" style="margin-top:8px;padding:10px;background:rgba(40,40,40,0.6);border:1px solid rgba(255,255,255,0.1);border-radius:8px;font-size:13px;line-height:1.5;">
+                    <div style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">👤 Ваш ответ</div>
+                    ${escapeHtml(request.client_reply)}
+                    ${request.client_reply_photos && request.client_reply_photos.length > 0 ? `<div style="display:flex;gap:6px;margin-top:6px;">${request.client_reply_photos.map((url, i) => `<img src="${url}" style="width:50px;height:50px;object-fit:cover;border-radius:6px;cursor:pointer;" onclick="openSupportPhotoViewer('${url}')">`).join('')}</div>` : ''}
+               </div>`
+            : '';
+        
+        // Reply form — shown when status is in_progress and admin has replied
+        const replyFormHtml = (request.status === 'in_progress' && request.admin_reply)
+            ? `<div id="clientReplyForm_${request.id}" style="margin-top:10px;padding:10px;background:rgba(74,140,255,0.08);border:1px solid rgba(74,140,255,0.2);border-radius:10px;">
+                    <div style="font-size:13px;color:var(--accent-blue);margin-bottom:8px;">💬 Администратор уточняет — ответьте ниже:</div>
+                    <textarea id="clientReplyTextarea_${request.id}" placeholder="Введите ваш ответ..." maxlength="1000" style="width:100%;height:70px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box;margin-bottom:8px;"></textarea>
+                    <label style="font-size:13px;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+                        📎 Прикрепить фото
+                        <input type="file" id="clientReplyFileInput_${request.id}" accept="image/*" multiple style="display:none;">
+                    </label>
+                    <button onclick="submitClientReply('${request.id}')" style="width:100%;padding:10px;border-radius:10px;border:none;background:var(--accent-blue);color:#fff;font-size:14px;font-weight:600;cursor:pointer;margin-top:8px;">Отправить ответ</button>
+               </div>`
+            : '';
+        
         div.innerHTML = `
-            <div class="my-request-header">
+            <div class="my-request-header" style="${deletedStyle}">
                 <span class="my-request-topic">${getTopicLabel(request.topic)}</span>
-                <span class="my-request-status ${getStatusClass(request.status)}">${getStatusLabel(request.status)}</span>
+                <span class="my-request-status ${statusClass}">${getStatusLabel(request.status)}${readIndicator}</span>
+                ${cancelledBadge}
                 <span class="my-request-time" style="font-size:11px;color:var(--text-secondary);margin-left:auto;">${timeStr}</span>
             </div>
-            <div class="my-request-user" style="font-size:12px;color:var(--text-secondary);margin:4px 0;">${escapeHtml(request.username)} (@${escapeHtml(request.handle || 'anon')})</div>
+            <div class="request-user-info">${escapeHtml(request.username)} (@${escapeHtml(request.handle || 'anon')})</div>
             ${request.text ? `<div style="padding:8px 0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${escapeHtml(request.text)}</div>` : ''}
             ${adminReplyHtml}
+            ${clientReplyHtml}
+            ${replyFormHtml}
         `;
+        
+        // Right-click context menu
+        div.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            // Store request data on element for context menu
+            div._requestData = request;
+            showClientRequestContextMenu(e, request.id, request);
+        });
         
         container.appendChild(div);
     });
@@ -2248,6 +2342,431 @@ function openMySupportRequestsPanel() {
 /** Close user's requests panel */
 function closeMySupportRequestsPanel() {
     showSidebarPanel('support');
+}
+
+// ========== CLIENT CONTEXT MENU & ACTIONS ==========
+
+/** Show context menu for client request (right click) */
+function showClientRequestContextMenu(event, requestId, requestObj) {
+    closeMenuOnClickOutside();
+    
+    let request = requestObj;
+    if (!request) {
+        // Fallback: try cache
+        request = myRequestsCache?.find(r => r.id == requestId);
+    }
+    if (!request) {
+        // Fallback: try supportRequestsData
+        request = supportRequestsData.find(r => r.id == requestId);
+    }
+    if (!request) return;
+    
+    showClientContextMenuFromData(event, requestId, request);
+}
+
+let myRequestsCache = [];
+
+function showClientContextMenuFromData(event, requestId, request) {
+    const menu = document.createElement('div');
+    menu.className = 'client-context-menu';
+    menu.style.cssText = `
+        position:fixed;
+        left:${event.clientX}px;
+        top:${event.clientY}px;
+        background:rgba(30,30,30,0.98);
+        border:1px solid rgba(255,255,255,0.15);
+        border-radius:12px;
+        padding:6px;
+        min-width:200px;
+        z-index:100002;
+        backdrop-filter:blur(20px);
+        box-shadow:0 8px 32px rgba(0,0,0,0.5);
+    `;
+    
+    // Cancel action
+    if (request.status !== 'cancelled' && request.status !== 'deleted') {
+        const cancelBtn = document.createElement('button');
+        cancelBtn.style.cssText = `
+            display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+            color:var(--text-primary);font-size:14px;text-align:left;cursor:pointer;
+            border-radius:8px;transition:background 0.2s;white-space:nowrap;
+        `;
+        cancelBtn.textContent = '⏹ Отменить обращение';
+        cancelBtn.onmouseover = () => cancelBtn.style.background = 'rgba(255,152,0,0.15)';
+        cancelBtn.onmouseout = () => cancelBtn.style.background = 'transparent';
+        cancelBtn.onclick = () => {
+            menu.remove();
+            showCancelConfirmWidget(requestId);
+        };
+        menu.appendChild(cancelBtn);
+    }
+    
+    // Delete action
+    if (request.status !== 'deleted') {
+        const deleteBtn = document.createElement('button');
+        deleteBtn.style.cssText = `
+            display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+            color:var(--accent-red);font-size:14px;text-align:left;cursor:pointer;
+            border-radius:8px;transition:background 0.2s;margin-top:2px;white-space:nowrap;
+        `;
+        deleteBtn.textContent = '🗑 Удалить обращение';
+        deleteBtn.onmouseover = () => deleteBtn.style.background = 'rgba(255,80,80,0.15)';
+        deleteBtn.onmouseout = () => deleteBtn.style.background = 'transparent';
+        deleteBtn.onclick = () => {
+            menu.remove();
+            showClientDeleteConfirmWidget(requestId);
+        };
+        menu.appendChild(deleteBtn);
+    }
+    
+    // Resume action (if cancelled)
+    if (request.status === 'cancelled') {
+        const resumeBtn = document.createElement('button');
+        resumeBtn.style.cssText = `
+            display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+            color:var(--accent-blue);font-size:14px;text-align:left;cursor:pointer;
+            border-radius:8px;transition:background 0.2s;margin-top:2px;white-space:nowrap;
+        `;
+        resumeBtn.textContent = '▶ Возобновить обращение';
+        resumeBtn.onmouseover = () => resumeBtn.style.background = 'rgba(0,122,255,0.15)';
+        resumeBtn.onmouseout = () => resumeBtn.style.background = 'transparent';
+        resumeBtn.onclick = () => { menu.remove(); resumeClientRequest(requestId); };
+        menu.appendChild(resumeBtn);
+    }
+    
+    // Divider
+    const divider = document.createElement('div');
+    divider.style.cssText = `height:1px;background:rgba(255,255,255,0.1);margin:4px 0;`;
+    menu.appendChild(divider);
+    
+    // Mark read/unread
+    if (request.has_unread_reply) {
+        const markReadBtn = document.createElement('button');
+        markReadBtn.style.cssText = `
+            display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+            color:var(--text-primary);font-size:14px;text-align:left;cursor:pointer;
+            border-radius:8px;transition:background 0.2s;white-space:nowrap;
+        `;
+        markReadBtn.textContent = '✓ Отметить прочитанным';
+        markReadBtn.onmouseover = () => markReadBtn.style.background = 'rgba(255,255,255,0.08)';
+        markReadBtn.onmouseout = () => markReadBtn.style.background = 'transparent';
+        markReadBtn.onclick = () => { menu.remove(); markRequestRead(requestId); };
+        menu.appendChild(markReadBtn);
+    } else {
+        const markUnreadBtn = document.createElement('button');
+        markUnreadBtn.style.cssText = `
+            display:block;width:100%;padding:10px 14px;border:none;background:transparent;
+            color:var(--text-primary);font-size:14px;text-align:left;cursor:pointer;
+            border-radius:8px;transition:background 0.2s;white-space:nowrap;
+        `;
+        markUnreadBtn.textContent = '🔵 Отметить непрочитанным';
+        markUnreadBtn.onmouseover = () => markUnreadBtn.style.background = 'rgba(255,255,255,0.08)';
+        markUnreadBtn.onmouseout = () => markUnreadBtn.style.background = 'transparent';
+        markUnreadBtn.onclick = () => { menu.remove(); markRequestUnread(requestId); };
+        menu.appendChild(markUnreadBtn);
+    }
+    
+    document.body.appendChild(menu);
+    
+    setTimeout(() => {
+        const handler = (e) => {
+            if (!menu.contains(e.target)) {
+                menu.remove();
+                document.removeEventListener('click', handler);
+            }
+        };
+        document.addEventListener('click', handler);
+    }, 10);
+}
+
+/** Show cancel confirmation widget */
+function showCancelConfirmWidget(requestId) {
+    const existing = document.getElementById('cancelConfirmWidget');
+    if (existing) existing.remove();
+    
+    const overlay = document.createElement('div');
+    overlay.id = 'cancelConfirmWidget';
+    overlay.style.cssText = `
+        position:fixed;top:0;left:0;right:0;bottom:0;
+        background:rgba(0,0,0,0.7);z-index:200000;
+        display:flex;align-items:center;justify-content:center;
+        backdrop-filter:blur(4px);
+    `;
+    
+    const modal = document.createElement('div');
+    modal.style.cssText = `
+        background:rgba(30,30,30,0.98);border:1px solid rgba(255,255,255,0.15);
+        border-radius:16px;padding:24px;min-width:320px;max-width:400px;
+        box-shadow:0 16px 48px rgba(0,0,0,0.6);
+    `;
+    
+    modal.innerHTML = `
+        <div style="font-size:18px;font-weight:600;color:var(--text-primary);margin-bottom:12px;">
+            ⏹ Отменить обращение?
+        </div>
+        <div style="font-size:14px;color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">
+            Вы можете возобновить обращение позже.
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button id="cancelConfirmCancelBtn" style="padding:10px 20px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;cursor:pointer;">
+                Отмена
+            </button>
+            <button id="cancelConfirmBtn" style="padding:10px 20px;border-radius:10px;border:none;background:#ff9800;color:#fff;font-size:14px;font-weight:600;cursor:pointer;">
+                Отменить
+            </button>
+        </div>
+    `;
+    
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+    
+    document.getElementById('cancelConfirmCancelBtn').onclick = () => {
+        overlay.remove();
+    };
+    
+    document.getElementById('cancelConfirmBtn').onclick = () => {
+        overlay.remove();
+        cancelClientRequest(requestId);
+    };
+    
+    overlay.onclick = (e) => {
+        if (e.target === overlay) {
+            overlay.remove();
+        }
+    };
+}
+
+/** Show client delete confirmation widget (sets status=deleted, doesn't actually delete) */
+function showClientDeleteConfirmWidget(requestId) {
+    const existing = document.getElementById('clientDeleteConfirmWidget');
+    if (existing) existing.remove();
+    
+    const overlay = document.createElement('div');
+    overlay.id = 'clientDeleteConfirmWidget';
+    overlay.style.cssText = `
+        position:fixed;top:0;left:0;right:0;bottom:0;
+        background:rgba(0,0,0,0.7);z-index:200000;
+        display:flex;align-items:center;justify-content:center;
+        backdrop-filter:blur(4px);
+    `;
+    
+    const modal = document.createElement('div');
+    modal.style.cssText = `
+        background:rgba(30,30,30,0.98);border:1px solid rgba(255,255,255,0.15);
+        border-radius:16px;padding:24px;min-width:320px;max-width:400px;
+        box-shadow:0 16px 48px rgba(0,0,0,0.6);
+    `;
+    
+    modal.innerHTML = `
+        <div style="font-size:18px;font-weight:600;color:var(--text-primary);margin-bottom:12px;">
+            🗑 Удалить обращение?
+        </div>
+        <div style="font-size:14px;color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">
+            Обращение будет скрыто. Действие можно отменить.
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button id="clientDeleteCancelBtn" style="padding:10px 20px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;cursor:pointer;">
+                Отмена
+            </button>
+            <button id="clientDeleteConfirmBtn" style="padding:10px 20px;border-radius:10px;border:none;background:var(--accent-red);color:#fff;font-size:14px;font-weight:600;cursor:pointer;">
+                Удалить
+            </button>
+        </div>
+    `;
+    
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+    
+    document.getElementById('clientDeleteCancelBtn').onclick = () => {
+        overlay.remove();
+    };
+    
+    document.getElementById('clientDeleteConfirmBtn').onclick = () => {
+        overlay.remove();
+        deleteClientRequest(requestId);
+    };
+    
+    overlay.onclick = (e) => {
+        if (e.target === overlay) {
+            overlay.remove();
+        }
+    };
+}
+
+/** Cancel client request */
+async function cancelClientRequest(requestId) {
+    try {
+        const { error } = await db
+            .from('support_requests')
+            .update({ status: 'cancelled', cancelled_at: new Date().toISOString() })
+            .eq('id', requestId);
+        
+        if (error) throw error;
+        
+        // Update local data
+        const req = supportRequestsData.find(r => r.id == requestId);
+        if (req) { req.status = 'cancelled'; req.cancelled_at = new Date().toISOString(); }
+        
+        // Also update my requests cache
+        if (myRequestsCache) {
+            const myReq = myRequestsCache.find(r => r.id == requestId);
+            if (myReq) { myReq.status = 'cancelled'; myReq.cancelled_at = new Date().toISOString(); }
+        }
+        
+        loadMySupportRequests();
+        console.log('[support-requests] client cancelled:', requestId);
+    } catch (e) {
+        console.error('[support-requests] cancel error:', e);
+        alert('Ошибка при отмене обращения');
+    }
+}
+
+/** Delete client request */
+async function deleteClientRequest(requestId) {
+    try {
+        const { error } = await db
+            .from('support_requests')
+            .update({ status: 'deleted' })
+            .eq('id', requestId);
+        
+        if (error) throw error;
+        
+        // Update local data
+        const req = supportRequestsData.find(r => r.id == requestId);
+        if (req) req.status = 'deleted';
+        
+        if (myRequestsCache) {
+            const myReq = myRequestsCache.find(r => r.id == requestId);
+            if (myReq) myReq.status = 'deleted';
+        }
+        
+        loadMySupportRequests();
+        console.log('[support-requests] client deleted:', requestId);
+    } catch (e) {
+        console.error('[support-requests] delete error:', e);
+        alert('Ошибка при удалении обращения');
+    }
+}
+
+/** Resume client request */
+async function resumeClientRequest(requestId) {
+    try {
+        const { error } = await db
+            .from('support_requests')
+            .update({ status: 'new', cancelled_at: null })
+            .eq('id', requestId);
+        
+        if (error) throw error;
+        
+        // Update local data
+        const req = supportRequestsData.find(r => r.id == requestId);
+        if (req) { req.status = 'new'; req.cancelled_at = null; }
+        
+        if (myRequestsCache) {
+            const myReq = myRequestsCache.find(r => r.id == requestId);
+            if (myReq) { myReq.status = 'new'; myReq.cancelled_at = null; }
+        }
+        
+        loadMySupportRequests();
+        console.log('[support-requests] client resumed:', requestId);
+    } catch (e) {
+        console.error('[support-requests] resume error:', e);
+        alert('Ошибка при возобновлении обращения');
+    }
+}
+
+/** Mark request as read */
+async function markRequestRead(requestId) {
+    try {
+        const { error } = await db
+            .from('support_requests')
+            .update({ has_unread_reply: false })
+            .eq('id', requestId);
+        
+        if (error) throw error;
+        
+        // Update local data
+        const req = supportRequestsData.find(r => r.id == requestId);
+        if (req) req.has_unread_reply = false;
+        
+        if (myRequestsCache) {
+            const myReq = myRequestsCache.find(r => r.id == requestId);
+            if (myReq) myReq.has_unread_reply = false;
+        }
+        
+        loadMySupportRequests();
+    } catch (e) {
+        console.error('[support-requests] mark read error:', e);
+    }
+}
+
+/** Mark request as unread */
+async function markRequestUnread(requestId) {
+    try {
+        const { error } = await db
+            .from('support_requests')
+            .update({ has_unread_reply: true })
+            .eq('id', requestId);
+        
+        if (error) throw error;
+        
+        // Update local data
+        const req = supportRequestsData.find(r => r.id == requestId);
+        if (req) req.has_unread_reply = true;
+        
+        if (myRequestsCache) {
+            const myReq = myRequestsCache.find(r => r.id == requestId);
+            if (myReq) myReq.has_unread_reply = true;
+        }
+        
+        loadMySupportRequests();
+    } catch (e) {
+        console.error('[support-requests] mark unread error:', e);
+    }
+}
+
+/** Submit client reply to admin */
+async function submitClientReply(requestId) {
+    const textarea = document.getElementById(`clientReplyTextarea_${requestId}`);
+    const fileInput = document.getElementById(`clientReplyFileInput_${requestId}`);
+    
+    if (!textarea || !fileInput) return;
+    
+    const text = textarea.value.trim();
+    const files = fileInput.files;
+    
+    if (!text && files.length === 0) {
+        alert('Введите текст ответа или приложите фото');
+        return;
+    }
+    
+    try {
+        const photoUrls = [];
+        for (let i = 0; i < files.length; i++) {
+            const url = await uploadSupportPhoto(files[i], i + 300);
+            if (url) photoUrls.push(url);
+        }
+        
+        const { error } = await db
+            .from('support_requests')
+            .update({ 
+                client_reply: text, 
+                client_reply_photos: photoUrls, 
+                client_reply_at: new Date().toISOString(),
+                status: 'new' 
+            })
+            .eq('id', requestId);
+        
+        if (error) throw error;
+        
+        // Reload my requests
+        loadMySupportRequests();
+        
+        console.log('[support-requests] client replied:', requestId);
+    } catch (e) {
+        console.error('[support-requests] client reply error:', e);
+        alert('Ошибка при отправке ответа');
+    }
 }
 
 // ========== USER REPLY FUNCTIONS ==========
@@ -2368,6 +2887,18 @@ window.openMySupportRequestsPanel = openMySupportRequestsPanel;
 window.closeMySupportRequestsPanel = closeMySupportRequestsPanel;
 window.submitUserReply = submitUserReply;
 window.handleUserReplyFiles = handleUserReplyFiles;
+window.updateMyRequestsBadge = updateMyRequestsBadge;
+
+// Client context menu & actions
+window.showClientRequestContextMenu = showClientRequestContextMenu;
+window.cancelClientRequest = cancelClientRequest;
+window.deleteClientRequest = deleteClientRequest;
+window.resumeClientRequest = resumeClientRequest;
+window.markRequestRead = markRequestRead;
+window.markRequestUnread = markRequestUnread;
+window.submitClientReply = submitClientReply;
+window.showCancelConfirmWidget = showCancelConfirmWidget;
+window.showClientDeleteConfirmWidget = showClientDeleteConfirmWidget;
 
 // Periodic cleanup of old resolved requests (every 5 minutes)
 setInterval(() => {
