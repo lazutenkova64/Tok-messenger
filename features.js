@@ -1535,6 +1535,30 @@ async function updateMyRequestsBadge() {
     } catch(e) {}
 }
 
+/** Mark all user requests as read from Help panel */
+async function markAllMyRequestsRead() {
+    if (!currentUser) return;
+    try {
+        const { error } = await db
+            .from('support_requests')
+            .update({ has_unread_reply: false })
+            .eq('user_id', currentUser.id);
+        
+        if (error) throw error;
+        
+        // Update cache
+        if (myRequestsCache) {
+            myRequestsCache.forEach(r => { r.has_unread_reply = false; });
+        }
+        
+        loadMySupportRequests();
+        console.log('[support-requests] all marked as read');
+    } catch (e) {
+        console.error('[support-requests] mark read error:', e);
+        alert('Ошибка при отметке прочитанным');
+    }
+}
+
 /** Get topic label */
 function getTopicLabel(topic) {
     const labels = {
@@ -2020,6 +2044,60 @@ function closeMenuOnClickOutside() {
     if (existing) existing.remove();
 }
 
+/** Load conversation thread for a request */
+async function loadConversationThread(requestId) {
+    try {
+        const { data, error } = await db
+            .from('support_messages')
+            .select('*')
+            .eq('request_id', requestId)
+            .order('created_at', { ascending: true });
+        
+        if (error) {
+            console.warn('[support-requests] load thread error:', error);
+            return [];
+        }
+        
+        return data || [];
+    } catch (e) {
+        console.warn('[support-requests] load thread exception:', e);
+        return [];
+    }
+}
+
+/** Add message to conversation thread */
+async function addSupportMessage(requestId, sender, text, photos = []) {
+    try {
+        const { error } = await db
+            .from('support_messages')
+            .insert({ request_id: requestId, sender, text, photos });
+        
+        if (error) throw error;
+        
+        console.log('[support-requests] message added:', requestId, sender);
+    } catch (e) {
+        console.error('[support-requests] add message error:', e);
+        throw e;
+    }
+}
+
+/** Delete message from conversation thread */
+async function deleteSupportMessage(messageId) {
+    try {
+        const { error } = await db
+            .from('support_messages')
+            .delete()
+            .eq('id', messageId);
+        
+        if (error) throw error;
+        
+        console.log('[support-requests] message deleted:', messageId);
+    } catch (e) {
+        console.error('[support-requests] delete message error:', e);
+        throw e;
+    }
+}
+
 /** Change status for multiple requests (group action) */
 async function changeGroupStatus(requestIds, newStatus) {
     try {
@@ -2158,15 +2236,19 @@ async function submitAdminReply() {
             if (url) photoUrls.push(url);
         }
         
+        // Add to conversation thread
+        await addSupportMessage(currentReplyRequestId, 'admin', text, photoUrls);
+        
+        // Also update admin_reply field for backward compatibility
         const { error } = await db
             .from('support_requests')
-            .update({ admin_reply: text, reply_photos: photoUrls, status: 'in_progress' })
+            .update({ admin_reply: text, reply_photos: photoUrls, has_unread_reply: true, status: 'in_progress' })
             .eq('id', currentReplyRequestId);
         
         if (error) throw error;
         
         const req = supportRequestsData.find(r => r.id === currentReplyRequestId);
-        if (req) { req.admin_reply = text; req.reply_photos = photoUrls; }
+        if (req) { req.admin_reply = text; req.reply_photos = photoUrls; req.has_unread_reply = true; req.status = 'in_progress'; }
         
         renderSupportRequests();
         closeAdminReplyPanel();
@@ -2248,13 +2330,16 @@ function renderMySupportRequests(requests) {
     const container = document.getElementById('mySupportRequestsList');
     if (!container) return;
     
-    if (requests.length === 0) {
+    // Filter out deleted requests for client view
+    const activeRequests = requests.filter(r => r.status !== 'deleted');
+    
+    if (activeRequests.length === 0) {
         container.innerHTML = '<div class="empty-state">У вас пока нет обращений</div>';
         return;
     }
     
     container.innerHTML = '';
-    requests.forEach(request => {
+    activeRequests.forEach(request => {
         const div = document.createElement('div');
         div.className = 'my-support-request-item';
         
@@ -2272,9 +2357,6 @@ function renderMySupportRequests(requests) {
         const cancelledBadge = request.status === 'cancelled' && request.cancelled_at
             ? `<span class="status-cancelled" style="margin-left:6px;">Отменён</span>`
             : '';
-        
-        // Deleted style
-        const deletedStyle = request.status === 'deleted' ? 'opacity:0.5;text-decoration:line-through;' : '';
         
         const adminReplyHtml = request.admin_reply
             ? `<div class="admin-reply-box" style="margin-top:8px;padding:10px;background:rgba(0,122,255,0.1);border:1px solid rgba(0,122,255,0.3);border-radius:8px;font-size:13px;line-height:1.5;">
@@ -2300,14 +2382,15 @@ function renderMySupportRequests(requests) {
                     <textarea id="clientReplyTextarea_${request.id}" placeholder="Введите ваш ответ..." maxlength="1000" style="width:100%;height:70px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box;margin-bottom:8px;"></textarea>
                     <label style="font-size:13px;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
                         📎 Прикрепить фото
-                        <input type="file" id="clientReplyFileInput_${request.id}" accept="image/*" multiple style="display:none;">
+                        <input type="file" id="clientReplyFileInput_${request.id}" accept="image/*" multiple style="display:none;" onchange="handleClientReplyPhotoPreview('${request.id}', event)">
                     </label>
+                    <div id="clientReplyPreview_${request.id}" style="display:none;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
                     <button onclick="submitClientReply('${request.id}')" style="width:100%;padding:10px;border-radius:10px;border:none;background:var(--accent-blue);color:#fff;font-size:14px;font-weight:600;cursor:pointer;margin-top:8px;">Отправить ответ</button>
                </div>`
             : '';
         
         div.innerHTML = `
-            <div class="my-request-header" style="${deletedStyle}">
+            <div class="my-request-header">
                 <span class="my-request-topic">${getTopicLabel(request.topic)}</span>
                 <span class="my-request-status ${statusClass}">${getStatusLabel(request.status)}${readIndicator}</span>
                 ${cancelledBadge}
@@ -2323,13 +2406,61 @@ function renderMySupportRequests(requests) {
         // Right-click context menu
         div.addEventListener('contextmenu', (e) => {
             e.preventDefault();
-            // Store request data on element for context menu
             div._requestData = request;
             showClientRequestContextMenu(e, request.id, request);
         });
         
         container.appendChild(div);
     });
+}
+
+/** Handle client reply photo preview */
+let clientReplyPreviewFiles = {};
+
+function handleClientReplyPhotoPreview(requestId, event) {
+    const files = event.target.files;
+    const previewContainer = document.getElementById(`clientReplyPreview_${requestId}`);
+    if (!previewContainer) return;
+    
+    if (!clientReplyPreviewFiles[requestId]) {
+        clientReplyPreviewFiles[requestId] = [];
+    }
+    
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const url = URL.createObjectURL(file);
+        clientReplyPreviewFiles[requestId].push({ file, url });
+        
+        const imgWrapper = document.createElement('div');
+        imgWrapper.style.cssText = 'position:relative;display:inline-block;';
+        
+        const img = document.createElement('img');
+        img.src = url;
+        img.style.cssText = 'width:60px;height:60px;object-fit:cover;border-radius:8px;cursor:pointer;';
+        img.onclick = () => openSupportPhotoViewer(url);
+        
+        const removeBtn = document.createElement('button');
+        removeBtn.textContent = '✕';
+        removeBtn.style.cssText = 'position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:rgba(255,0,0,0.8);color:#fff;border:none;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;';
+        removeBtn.onclick = (e) => {
+            e.stopPropagation();
+            const idx = clientReplyPreviewFiles[requestId].findIndex(f => f.url === url);
+            if (idx > -1) {
+                URL.revokeObjectURL(clientReplyPreviewFiles[requestId][idx].url);
+                clientReplyPreviewFiles[requestId].splice(idx, 1);
+                imgWrapper.remove();
+                if (clientReplyPreviewFiles[requestId].length === 0) {
+                    previewContainer.style.display = 'none';
+                }
+            }
+        };
+        
+        imgWrapper.appendChild(img);
+        imgWrapper.appendChild(removeBtn);
+        previewContainer.appendChild(imgWrapper);
+    }
+    
+    previewContainer.style.display = 'flex';
 }
 
 /** Open user's own requests panel */
@@ -2396,7 +2527,7 @@ function showClientContextMenuFromData(event, requestId, request) {
         cancelBtn.onmouseout = () => cancelBtn.style.background = 'transparent';
         cancelBtn.onclick = () => {
             menu.remove();
-            showCancelConfirmWidget(requestId);
+            showCancelConfirmWidget(requestId, event);
         };
         menu.appendChild(cancelBtn);
     }
@@ -2414,7 +2545,7 @@ function showClientContextMenuFromData(event, requestId, request) {
         deleteBtn.onmouseout = () => deleteBtn.style.background = 'transparent';
         deleteBtn.onclick = () => {
             menu.remove();
-            showClientDeleteConfirmWidget(requestId);
+            showClientDeleteConfirmWidget(requestId, event);
         };
         menu.appendChild(deleteBtn);
     }
@@ -2479,118 +2610,120 @@ function showClientContextMenuFromData(event, requestId, request) {
     }, 10);
 }
 
-/** Show cancel confirmation widget */
-function showCancelConfirmWidget(requestId) {
-    const existing = document.getElementById('cancelConfirmWidget');
-    if (existing) existing.remove();
+/** Show cancel confirmation widget (small, near cursor) */
+function showCancelConfirmWidget(requestId, event) {
+    removeSmallWidget();
     
-    const overlay = document.createElement('div');
-    overlay.id = 'cancelConfirmWidget';
-    overlay.style.cssText = `
-        position:fixed;top:0;left:0;right:0;bottom:0;
-        background:rgba(0,0,0,0.7);z-index:200000;
-        display:flex;align-items:center;justify-content:center;
-        backdrop-filter:blur(4px);
+    const widget = document.createElement('div');
+    widget.id = 'smallConfirmWidget';
+    widget.style.cssText = `
+        position:fixed;
+        left:${Math.min(event?.clientX || 300, window.innerWidth - 320)}px;
+        top:${Math.min(event?.clientY || 300, window.innerHeight - 200)}px;
+        background:rgba(30,30,30,0.98);
+        border:1px solid rgba(255,255,255,0.15);
+        border-radius:12px;
+        padding:16px;
+        min-width:280px;
+        z-index:100003;
+        box-shadow:0 8px 32px rgba(0,0,0,0.5);
     `;
     
-    const modal = document.createElement('div');
-    modal.style.cssText = `
-        background:rgba(30,30,30,0.98);border:1px solid rgba(255,255,255,0.15);
-        border-radius:16px;padding:24px;min-width:320px;max-width:400px;
-        box-shadow:0 16px 48px rgba(0,0,0,0.6);
-    `;
-    
-    modal.innerHTML = `
-        <div style="font-size:18px;font-weight:600;color:var(--text-primary);margin-bottom:12px;">
+    widget.innerHTML = `
+        <div style="font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:8px;">
             ⏹ Отменить обращение?
         </div>
-        <div style="font-size:14px;color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;line-height:1.4;">
             Вы можете возобновить обращение позже.
         </div>
-        <div style="display:flex;gap:10px;justify-content:flex-end;">
-            <button id="cancelConfirmCancelBtn" style="padding:10px 20px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;cursor:pointer;">
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button id="smallCancelBtn" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:13px;cursor:pointer;">
                 Отмена
             </button>
-            <button id="cancelConfirmBtn" style="padding:10px 20px;border-radius:10px;border:none;background:#ff9800;color:#fff;font-size:14px;font-weight:600;cursor:pointer;">
+            <button id="smallConfirmBtn" style="padding:8px 16px;border-radius:8px;border:none;background:#ff9800;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">
                 Отменить
             </button>
         </div>
     `;
     
-    overlay.appendChild(modal);
-    document.body.appendChild(overlay);
+    document.body.appendChild(widget);
     
-    document.getElementById('cancelConfirmCancelBtn').onclick = () => {
-        overlay.remove();
-    };
-    
-    document.getElementById('cancelConfirmBtn').onclick = () => {
-        overlay.remove();
+    document.getElementById('smallCancelBtn').onclick = () => removeSmallWidget();
+    document.getElementById('smallConfirmBtn').onclick = () => {
+        removeSmallWidget();
         cancelClientRequest(requestId);
     };
     
-    overlay.onclick = (e) => {
-        if (e.target === overlay) {
-            overlay.remove();
-        }
-    };
+    setTimeout(() => {
+        const handler = (e) => {
+            if (!widget.contains(e.target)) {
+                removeSmallWidget();
+                document.removeEventListener('click', handler);
+            }
+        };
+        document.addEventListener('click', handler);
+    }, 10);
 }
 
-/** Show client delete confirmation widget (sets status=deleted, doesn't actually delete) */
-function showClientDeleteConfirmWidget(requestId) {
-    const existing = document.getElementById('clientDeleteConfirmWidget');
-    if (existing) existing.remove();
+/** Show delete confirmation widget (small, near cursor) */
+function showClientDeleteConfirmWidget(requestId, event) {
+    removeSmallWidget();
     
-    const overlay = document.createElement('div');
-    overlay.id = 'clientDeleteConfirmWidget';
-    overlay.style.cssText = `
-        position:fixed;top:0;left:0;right:0;bottom:0;
-        background:rgba(0,0,0,0.7);z-index:200000;
-        display:flex;align-items:center;justify-content:center;
-        backdrop-filter:blur(4px);
+    const widget = document.createElement('div');
+    widget.id = 'smallConfirmWidget';
+    widget.style.cssText = `
+        position:fixed;
+        left:${Math.min(event?.clientX || 300, window.innerWidth - 320)}px;
+        top:${Math.min(event?.clientY || 300, window.innerHeight - 200)}px;
+        background:rgba(30,30,30,0.98);
+        border:1px solid rgba(255,255,255,0.15);
+        border-radius:12px;
+        padding:16px;
+        min-width:280px;
+        z-index:100003;
+        box-shadow:0 8px 32px rgba(0,0,0,0.5);
     `;
     
-    const modal = document.createElement('div');
-    modal.style.cssText = `
-        background:rgba(30,30,30,0.98);border:1px solid rgba(255,255,255,0.15);
-        border-radius:16px;padding:24px;min-width:320px;max-width:400px;
-        box-shadow:0 16px 48px rgba(0,0,0,0.6);
-    `;
-    
-    modal.innerHTML = `
-        <div style="font-size:18px;font-weight:600;color:var(--text-primary);margin-bottom:12px;">
+    widget.innerHTML = `
+        <div style="font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:8px;">
             🗑 Удалить обращение?
         </div>
-        <div style="font-size:14px;color:var(--text-secondary);margin-bottom:20px;line-height:1.5;">
-            Обращение будет скрыто. Действие можно отменить.
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;line-height:1.4;">
+            Обращение будет удалено из вашего списка. У админа статус → «Удалён».
         </div>
-        <div style="display:flex;gap:10px;justify-content:flex-end;">
-            <button id="clientDeleteCancelBtn" style="padding:10px 20px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:14px;cursor:pointer;">
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button id="smallCancelBtn" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:13px;cursor:pointer;">
                 Отмена
             </button>
-            <button id="clientDeleteConfirmBtn" style="padding:10px 20px;border-radius:10px;border:none;background:var(--accent-red);color:#fff;font-size:14px;font-weight:600;cursor:pointer;">
+            <button id="smallConfirmBtn" style="padding:8px 16px;border-radius:8px;border:none;background:var(--accent-red);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">
                 Удалить
             </button>
         </div>
     `;
     
-    overlay.appendChild(modal);
-    document.body.appendChild(overlay);
+    document.body.appendChild(widget);
     
-    document.getElementById('clientDeleteCancelBtn').onclick = () => {
-        overlay.remove();
-    };
-    
-    document.getElementById('clientDeleteConfirmBtn').onclick = () => {
-        overlay.remove();
+    document.getElementById('smallCancelBtn').onclick = () => removeSmallWidget();
+    document.getElementById('smallConfirmBtn').onclick = () => {
+        removeSmallWidget();
         deleteClientRequest(requestId);
     };
     
-    overlay.onclick = (e) => {
-        if (e.target === overlay) {
-            overlay.remove();
-        }
-    };
+    setTimeout(() => {
+        const handler = (e) => {
+            if (!widget.contains(e.target)) {
+                removeSmallWidget();
+                document.removeEventListener('click', handler);
+            }
+        };
+        document.addEventListener('click', handler);
+    }, 10);
+}
+
+/** Remove small widget */
+function removeSmallWidget() {
+    const widget = document.getElementById('smallConfirmWidget');
+    if (widget) widget.remove();
 }
 
 /** Cancel client request */
@@ -2747,17 +2880,35 @@ async function submitClientReply(requestId) {
             if (url) photoUrls.push(url);
         }
         
+        // Also include preview files
+        if (clientReplyPreviewFiles[requestId]) {
+            for (let i = 0; i < clientReplyPreviewFiles[requestId].length; i++) {
+                const previewFile = clientReplyPreviewFiles[requestId][i];
+                if (previewFile.file && !photoUrls.includes(URL.revokeObjectURL)) {
+                    const url = await uploadSupportPhoto(previewFile.file, i + 400);
+                    if (url) photoUrls.push(url);
+                }
+            }
+        }
+        
         const { error } = await db
             .from('support_requests')
             .update({ 
                 client_reply: text, 
                 client_reply_photos: photoUrls, 
-                client_reply_at: new Date().toISOString(),
+                client_replied_at: new Date().toISOString(),
+                has_unread_reply: false,
                 status: 'new' 
             })
             .eq('id', requestId);
         
         if (error) throw error;
+        
+        // Clean up preview files
+        if (clientReplyPreviewFiles[requestId]) {
+            clientReplyPreviewFiles[requestId].forEach(f => URL.revokeObjectURL(f.url));
+            delete clientReplyPreviewFiles[requestId];
+        }
         
         // Reload my requests
         loadMySupportRequests();
@@ -2879,23 +3030,30 @@ window.openSupportRequestsPanel = openSupportRequestsPanel;
 window.closeSupportRequestsPanel = closeSupportRequestsPanel;
 window.toggleGroup = toggleGroup;
 window.getRequestsWord = getRequestsWord;
+window.handleClientReplyPhotoPreview = handleClientReplyPhotoPreview;
+window.loadConversationThread = loadConversationThread;
+window.addSupportMessage = addSupportMessage;
+window.deleteSupportMessage = deleteSupportMessage;
+window.removeSmallWidget = removeSmallWidget;
 
 // User my requests
 window.loadMySupportRequests = loadMySupportRequests;
 window.renderMySupportRequests = renderMySupportRequests;
 window.openMySupportRequestsPanel = openMySupportRequestsPanel;
 window.closeMySupportRequestsPanel = closeMySupportRequestsPanel;
-window.submitUserReply = submitUserReply;
-window.handleUserReplyFiles = handleUserReplyFiles;
 window.updateMyRequestsBadge = updateMyRequestsBadge;
+window.markAllMyRequestsRead = markAllMyRequestsRead;
 
-// Client context menu & actions
+// Client context menu actions
 window.showClientRequestContextMenu = showClientRequestContextMenu;
+window.showClientContextMenuFromData = showClientContextMenuFromData;
 window.cancelClientRequest = cancelClientRequest;
 window.deleteClientRequest = deleteClientRequest;
 window.resumeClientRequest = resumeClientRequest;
 window.markRequestRead = markRequestRead;
 window.markRequestUnread = markRequestUnread;
+window.showCancelConfirmWidget = showCancelConfirmWidget;
+window.showClientDeleteConfirmWidget = showClientDeleteConfirmWidget;
 window.submitClientReply = submitClientReply;
 window.showCancelConfirmWidget = showCancelConfirmWidget;
 window.showClientDeleteConfirmWidget = showClientDeleteConfirmWidget;
