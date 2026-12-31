@@ -526,6 +526,9 @@
         </div>
     </div>
 
+    <!-- Фон чата — звёзды/горы, виден когда чат не открыт -->
+    <div class="chat-area-bg" id="chatAreaBg"></div>
+
     <!-- Emoji picker — на уровне app-container, не внутри chat-area (чтобы не обрезался overflow) -->
     <div class="emoji-picker" id="emojiPicker" style="display: none;"></div>
 
@@ -989,7 +992,12 @@
                 chatArea.style.display = 'none';
             } else {
                 sidebar.classList.remove('active');
-                chatArea.style.display = 'flex';
+                // Показываем chatArea только если чат открыт
+                if (currentChat) {
+                    chatArea.style.display = 'flex';
+                } else {
+                    chatArea.style.display = 'none';
+                }
             }
             
             updateBackButtonVisibility();
@@ -1000,6 +1008,24 @@
                 const h = window.innerHeight;
                 document.documentElement.style.setProperty('--app-height', h + 'px');
             } catch (e) {}
+        }
+
+        /**
+         * Сбросить sidebar в режим списка чатов (скрыть профиль/настройки, показать chatsList).
+         * Вызывать при logout/login для предотвращения показа профиля вместо чатов.
+         */
+        function resetSidebarToChats() {
+            const chatsList = document.getElementById('chatsList');
+            const profileSidebar = document.getElementById('profileInSidebar');
+            const settingsPanel = document.getElementById('settingsPanel');
+            const searchBar = document.querySelector('.search-bar');
+            
+            if (profileSidebar) profileSidebar.style.display = 'none';
+            if (settingsPanel) settingsPanel.classList.remove('active');
+            if (chatsList) chatsList.style.display = '';
+            if (searchBar) searchBar.style.display = '';
+            profileInSidebarMode = false;
+            currentSettingsTab = 'profile';
         }
 
         // ========== ВОССТАНОВЛЕНИЕ ПАРОЛЯ ==========
@@ -1980,6 +2006,7 @@
                         document.getElementById('splashScreen').classList.add('hidden');
                         
                         showChatsLoading();
+                        resetSidebarToChats();
                         showSidebarOnMobile();
                         updateProfileUI();
                         
@@ -2167,6 +2194,9 @@
                 
                 // Сбрасываем lastChatId при смене аккаунта
                 localStorage.removeItem('lastChatId');
+                
+                // Сбрасываем sidebar в режим чатов (чтобы не показывал профиль после logout+login)
+                resetSidebarToChats();
                 
                 showSidebarOnMobile();
                 updateProfileUI();
@@ -2435,6 +2465,8 @@
             messages = {};
             
             updateAppBadge();
+            
+            resetSidebarToChats();
             
             document.getElementById('appContainer').style.display = 'none';
             document.getElementById('loginModal').classList.add('active');
@@ -3409,6 +3441,9 @@
             
             if (window.innerWidth <= 768) {
                 document.getElementById('sidebar').classList.remove('active');
+                document.getElementById('chatArea').style.display = 'flex';
+            } else {
+                // Десктоп: показываем chatArea
                 document.getElementById('chatArea').style.display = 'flex';
             }
             

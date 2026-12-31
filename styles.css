@@ -152,6 +152,15 @@
             min-height: 0;
         }
 
+        /* Фон чата — звёзды/горы, виден всегда справа когда чат не открыт */
+        .chat-area-bg {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(rgba(6, 6, 12, 0.35), rgba(6, 6, 12, 0.55)), url('./bg.webp') center/cover no-repeat fixed;
+            z-index: 0;
+            pointer-events: none;
+        }
+
         .chat-area {
             background: linear-gradient(rgba(6, 6, 12, 0.35), rgba(6, 6, 12, 0.55)), url('./bg.webp') center/cover no-repeat fixed;
             transition: background-color 0.3s ease;
@@ -714,6 +723,7 @@
             transition: box-shadow 0.2s ease, background-color 0.2s ease;
             overflow-x: hidden !important;
             box-sizing: border-box !important;
+            z-index: 1;
             background: linear-gradient(rgba(6, 6, 12, 0.35), rgba(6, 6, 12, 0.55)), url('./bg.webp') center/cover no-repeat fixed !important;
         }
 
