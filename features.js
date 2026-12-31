@@ -857,15 +857,51 @@ function scrollToHelpSection(category) {
     }
 }
 
-/** Open help panel */
-function openHelpPanel() {
+/**
+ * Единая функция переключения панелей сайдбара.
+ * Всегда открыта только ОДНА панель: 'chats' | 'profile' | 'settings' | 'support'.
+ */
+function showSidebarPanel(panelName) {
     const chatsList = document.getElementById('chatsList');
+    const profileSidebar = document.getElementById('profileInSidebar');
+    const settingsPanel = document.getElementById('settingsPanel');
     const helpPanel = document.getElementById('helpPanel');
+    const searchBar = document.querySelector('.search-bar');
     const helpBtn = document.getElementById('helpBtn');
     
+    // Скрыть ВСЕ панели
     if (chatsList) chatsList.style.display = 'none';
+    if (profileSidebar) profileSidebar.style.display = 'none';
+    if (settingsPanel) settingsPanel.classList.remove('active');
+    if (helpPanel) helpPanel.classList.remove('active');
+    if (searchBar) searchBar.style.display = 'none';
     if (helpBtn) helpBtn.style.display = 'none';
-    if (helpPanel) helpPanel.classList.add('active');
+    
+    // Показать нужную
+    switch (panelName) {
+        case 'chats':
+            if (chatsList) chatsList.style.display = '';
+            if (searchBar) searchBar.style.display = '';
+            if (helpBtn) helpBtn.style.display = '';
+            break;
+        case 'profile':
+            if (profileSidebar) profileSidebar.style.display = 'flex';
+            break;
+        case 'settings':
+            if (settingsPanel) settingsPanel.classList.add('active');
+            break;
+        case 'support':
+            if (helpPanel) helpPanel.classList.add('active');
+            break;
+    }
+    
+    // Сбросить состояние
+    profileInSidebarMode = false;
+}
+
+/** Open help panel */
+function openHelpPanel() {
+    showSidebarPanel('support');
     
     // Reset form if open
     const contactForm = document.getElementById('helpContactForm');
@@ -876,13 +912,7 @@ function openHelpPanel() {
 
 /** Close help panel */
 function closeHelpPanel() {
-    const chatsList = document.getElementById('chatsList');
-    const helpPanel = document.getElementById('helpPanel');
-    const helpBtn = document.getElementById('helpBtn');
-    
-    if (chatsList) chatsList.style.display = '';
-    if (helpBtn) helpBtn.style.display = '';
-    if (helpPanel) helpPanel.classList.remove('active');
+    showSidebarPanel('chats');
     
     // Reset form if open
     const contactForm = document.getElementById('helpContactForm');
@@ -986,7 +1016,8 @@ function submitHelpForm() {
     if (preview) preview.style.display = 'none';
 }
 
-// Export help functions
+// Export sidebar panel and help functions
+window.showSidebarPanel = showSidebarPanel;
 window.openHelpPanel = openHelpPanel;
 window.closeHelpPanel = closeHelpPanel;
 window.toggleHelpFAQ = toggleHelpFAQ;

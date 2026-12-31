@@ -1109,15 +1109,7 @@
          * Вызывать при logout/login для предотвращения показа профиля вместо чатов.
          */
         function resetSidebarToChats() {
-            const chatsList = document.getElementById('chatsList');
-            const profileSidebar = document.getElementById('profileInSidebar');
-            const settingsPanel = document.getElementById('settingsPanel');
-            const searchBar = document.querySelector('.search-bar');
-            
-            if (profileSidebar) profileSidebar.style.display = 'none';
-            if (settingsPanel) settingsPanel.classList.remove('active');
-            if (chatsList) chatsList.style.display = '';
-            if (searchBar) searchBar.style.display = '';
+            showSidebarPanel('chats');
             profileInSidebarMode = false;
             currentSettingsTab = 'profile';
         }
@@ -8700,14 +8692,8 @@ const CAPSULE_POSITIONS = [
          * Открыть профиль НА МЕСТЕ списка чатов (в сайдбаре).
          * Заменяет chats-list на профиль с кнопкой "назад".
          */
-        function openProfileInSidebar() {
+function openProfileInSidebar() {
             if (!currentUser) return;
-            
-            profileInSidebarMode = true;
-            
-            // Close settings if open
-            const settingsPanel = document.getElementById('settingsPanel');
-            if (settingsPanel) settingsPanel.classList.remove('active');
             
             // Заполняем данные
             document.getElementById('profileInSidebarNameInput').value = currentUser.name;
@@ -8727,14 +8713,14 @@ const CAPSULE_POSITIONS = [
                 avatarEl.textContent = safeAvatar || '\ud83d\udc64';
             }
             
-            // Скрываем chats-list, показываем профиль
-            const chatsList = document.getElementById('chatsList');
-            const profileSidebar = document.getElementById('profileInSidebar');
-            if (chatsList) chatsList.style.display = 'none';
-            if (profileSidebar) profileSidebar.style.display = 'flex';
+            showSidebarPanel('profile');
             
             // Восстанавливаем слайдер стекла
             setTimeout(() => loadGlassIntensityInSidebar(), 50);
+        }
+        
+        function closeProfileInSidebar() {
+            showSidebarPanel('chats');
         }
         
         /**
@@ -8873,14 +8859,8 @@ const CAPSULE_POSITIONS = [
          * Открыть профиль НА МЕСТЕ списка чатов (в сайдбаре).
          * Заменяет chats-list на профиль с кнопкой "назад".
          */
-        function openProfileInSidebar() {
+function openProfileInSidebar() {
             if (!currentUser) return;
-            
-            profileInSidebarMode = true;
-            
-            // Close settings if open
-            const settingsPanel = document.getElementById('settingsPanel');
-            if (settingsPanel) settingsPanel.classList.remove('active');
             
             // Заполняем данные
             document.getElementById('profileInSidebarNameInput').value = currentUser.name;
@@ -8900,14 +8880,14 @@ const CAPSULE_POSITIONS = [
                 avatarEl.textContent = safeAvatar || '\ud83d\udc64';
             }
             
-            // Скрываем chats-list, показываем профиль
-            const chatsList = document.getElementById('chatsList');
-            const profileSidebar = document.getElementById('profileInSidebar');
-            if (chatsList) chatsList.style.display = 'none';
-            if (profileSidebar) profileSidebar.style.display = 'flex';
+            showSidebarPanel('profile');
             
             // Восстанавливаем слайдер стекла
             setTimeout(() => loadGlassIntensityInSidebar(), 50);
+        }
+        
+        function closeProfileInSidebar() {
+            showSidebarPanel('chats');
         }
         
         /**
@@ -10253,33 +10233,14 @@ const CAPSULE_POSITIONS = [
          */
         function openSettings() {
             console.log('[settings] openSettings called');
-            const panel = document.getElementById('settingsPanel');
-            const chatsList = document.getElementById('chatsList');
-            const profileSidebar = document.getElementById('profileInSidebar');
-            if (!panel) { console.error('[settings] settingsPanel not found'); return; }
-            // Hide chats list, search bar, create button, AND profile
-            if (chatsList) chatsList.style.display = 'none';
-            const searchBar = document.querySelector('.search-bar');
-            if (searchBar) searchBar.style.display = 'none';
-            // Close profile if open
-            if (profileSidebar) profileSidebar.style.display = 'none';
-            profileInSidebarMode = false;
-            // Show settings panel
-            panel.classList.add('active');
+            showSidebarPanel('settings');
             loadSettingsProfile();
             loadSettingsNotifications();
             loadSettingsData();
         }
 
         function closeSettings(e) {
-            const panel = document.getElementById('settingsPanel');
-            const chatsList = document.getElementById('chatsList');
-            if (!panel) return;
-            panel.classList.remove('active');
-            // Show chats list and search bar again
-            if (chatsList) chatsList.style.display = '';
-            const searchBar = document.querySelector('.search-bar');
-            if (searchBar) searchBar.style.display = '';
+            showSidebarPanel('chats');
         }
 
         function switchSettingsTab(tab) {
