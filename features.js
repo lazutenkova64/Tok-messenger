@@ -2596,7 +2596,7 @@ function showClientContextMenuFromData(event, requestId, request) {
     divider.style.cssText = `height:1px;background:rgba(255,255,255,0.1);margin:4px 0;`;
     menu.appendChild(divider);
     
-    // Mark read/unread
+    // Mark read (only if has unread reply)
     if (request.has_unread_reply) {
         const markReadBtn = document.createElement('button');
         markReadBtn.style.cssText = `
@@ -2609,18 +2609,6 @@ function showClientContextMenuFromData(event, requestId, request) {
         markReadBtn.onmouseout = () => markReadBtn.style.background = 'transparent';
         markReadBtn.onclick = () => { menu.remove(); markRequestRead(requestId); };
         menu.appendChild(markReadBtn);
-    } else {
-        const markUnreadBtn = document.createElement('button');
-        markUnreadBtn.style.cssText = `
-            display:block;width:100%;padding:10px 14px;border:none;background:transparent;
-            color:var(--text-primary);font-size:14px;text-align:left;cursor:pointer;
-            border-radius:8px;transition:background 0.2s;white-space:nowrap;
-        `;
-        markUnreadBtn.textContent = '🔵 Отметить непрочитанным';
-        markUnreadBtn.onmouseover = () => markUnreadBtn.style.background = 'rgba(255,255,255,0.08)';
-        markUnreadBtn.onmouseout = () => markUnreadBtn.style.background = 'transparent';
-        markUnreadBtn.onclick = () => { menu.remove(); markRequestUnread(requestId); };
-        menu.appendChild(markUnreadBtn);
     }
     
     document.body.appendChild(menu);
@@ -2646,27 +2634,29 @@ function showCancelConfirmWidget(requestId, event) {
         position:fixed;
         left:${Math.min(event?.clientX || 300, window.innerWidth - 320)}px;
         top:${Math.min(event?.clientY || 300, window.innerHeight - 200)}px;
-        background:rgba(30,30,30,0.98);
-        border:1px solid rgba(255,255,255,0.15);
-        border-radius:12px;
-        padding:16px;
+        background:rgba(20,20,20,0.95);
+        border:1px solid rgba(255,255,255,0.12);
+        border-radius:14px;
+        padding:18px;
         min-width:280px;
+        max-width:340px;
         z-index:100003;
-        box-shadow:0 8px 32px rgba(0,0,0,0.5);
+        backdrop-filter:blur(20px);
+        box-shadow:0 12px 40px rgba(0,0,0,0.6);
     `;
     
     widget.innerHTML = `
-        <div style="font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:8px;">
+        <div style="font-size:16px;font-weight:600;color:var(--text-primary);margin-bottom:8px;">
             ⏹ Отменить обращение?
         </div>
-        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;line-height:1.4;">
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;line-height:1.4;">
             Вы можете возобновить обращение позже.
         </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;">
-            <button id="smallCancelBtn" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:13px;cursor:pointer;">
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button id="smallCancelBtn" style="padding:9px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:var(--text-primary);font-size:13px;cursor:pointer;transition:background 0.2s;">
                 Отмена
             </button>
-            <button id="smallConfirmBtn" style="padding:8px 16px;border-radius:8px;border:none;background:#ff9800;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">
+            <button id="smallConfirmBtn" style="padding:9px 18px;border-radius:10px;border:none;background:rgba(255,152,0,0.85);color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:background 0.2s;">
                 Отменить
             </button>
         </div>
@@ -2684,6 +2674,12 @@ function showCancelConfirmWidget(requestId, event) {
         cancelClientRequest(requestId);
     };
     
+    // Hover effects
+    document.getElementById('smallCancelBtn').onmouseover = () => document.getElementById('smallCancelBtn').style.background = 'rgba(255,255,255,0.1)';
+    document.getElementById('smallCancelBtn').onmouseout = () => document.getElementById('smallCancelBtn').style.background = 'rgba(255,255,255,0.05)';
+    document.getElementById('smallConfirmBtn').onmouseover = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(255,152,0,1)';
+    document.getElementById('smallConfirmBtn').onmouseout = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(255,152,0,0.85)';
+    
     widgetClickHandler = (e) => {
         if (!widget.contains(e.target)) {
             removeSmallWidget(null);
@@ -2702,27 +2698,29 @@ function showClientDeleteConfirmWidget(requestId, event) {
         position:fixed;
         left:${Math.min(event?.clientX || 300, window.innerWidth - 320)}px;
         top:${Math.min(event?.clientY || 300, window.innerHeight - 200)}px;
-        background:rgba(30,30,30,0.98);
-        border:1px solid rgba(255,255,255,0.15);
-        border-radius:12px;
-        padding:16px;
+        background:rgba(20,20,20,0.95);
+        border:1px solid rgba(255,255,255,0.12);
+        border-radius:14px;
+        padding:18px;
         min-width:280px;
+        max-width:340px;
         z-index:100003;
-        box-shadow:0 8px 32px rgba(0,0,0,0.5);
+        backdrop-filter:blur(20px);
+        box-shadow:0 12px 40px rgba(0,0,0,0.6);
     `;
     
     widget.innerHTML = `
-        <div style="font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:8px;">
+        <div style="font-size:16px;font-weight:600;color:var(--text-primary);margin-bottom:8px;">
             🗑 Удалить обращение?
         </div>
-        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;line-height:1.4;">
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;line-height:1.4;">
             Обращение будет удалено. Вы согласны?
         </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;">
-            <button id="smallCancelBtn" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:13px;cursor:pointer;">
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+            <button id="smallCancelBtn" style="padding:9px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:var(--text-primary);font-size:13px;cursor:pointer;transition:background 0.2s;">
                 Отмена
             </button>
-            <button id="smallConfirmBtn" style="padding:8px 16px;border-radius:8px;border:none;background:var(--accent-red);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">
+            <button id="smallConfirmBtn" style="padding:9px 18px;border-radius:10px;border:none;background:rgba(244,67,54,0.85);color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:background 0.2s;">
                 Удалить
             </button>
         </div>
@@ -2740,6 +2738,12 @@ function showClientDeleteConfirmWidget(requestId, event) {
         deleteClientRequest(requestId);
     };
     
+    // Hover effects
+    document.getElementById('smallCancelBtn').onmouseover = () => document.getElementById('smallCancelBtn').style.background = 'rgba(255,255,255,0.1)';
+    document.getElementById('smallCancelBtn').onmouseout = () => document.getElementById('smallCancelBtn').style.background = 'rgba(255,255,255,0.05)';
+    document.getElementById('smallConfirmBtn').onmouseover = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(244,67,54,1)';
+    document.getElementById('smallConfirmBtn').onmouseout = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(244,67,54,0.85)';
+    
     widgetClickHandler = (e) => {
         if (!widget.contains(e.target)) {
             removeSmallWidget(null);
@@ -2755,67 +2759,6 @@ function removeSmallWidget(handler) {
     if (handler) {
         document.removeEventListener('click', handler);
     }
-}
-
-/** Show delete confirmation widget (small, near cursor) */
-function showClientDeleteConfirmWidget(requestId, event) {
-    removeSmallWidget();
-    
-    const widget = document.createElement('div');
-    widget.id = 'smallConfirmWidget';
-    widget.style.cssText = `
-        position:fixed;
-        left:${Math.min(event?.clientX || 300, window.innerWidth - 320)}px;
-        top:${Math.min(event?.clientY || 300, window.innerHeight - 200)}px;
-        background:rgba(30,30,30,0.98);
-        border:1px solid rgba(255,255,255,0.15);
-        border-radius:12px;
-        padding:16px;
-        min-width:280px;
-        z-index:100003;
-        box-shadow:0 8px 32px rgba(0,0,0,0.5);
-    `;
-    
-    widget.innerHTML = `
-        <div style="font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:8px;">
-            🗑 Удалить обращение?
-        </div>
-        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;line-height:1.4;">
-            Обращение будет удалено. Вы согласны?
-        </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;">
-            <button id="smallCancelBtn" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:13px;cursor:pointer;">
-                Отмена
-            </button>
-            <button id="smallConfirmBtn" style="padding:8px 16px;border-radius:8px;border:none;background:var(--accent-red);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">
-                Удалить
-            </button>
-        </div>
-    `;
-    
-    document.body.appendChild(widget);
-    
-    document.getElementById('smallCancelBtn').onclick = () => removeSmallWidget();
-    document.getElementById('smallConfirmBtn').onclick = () => {
-        removeSmallWidget();
-        deleteClientRequest(requestId);
-    };
-    
-    setTimeout(() => {
-        const handler = (e) => {
-            if (!widget.contains(e.target)) {
-                removeSmallWidget();
-                document.removeEventListener('click', handler);
-            }
-        };
-        document.addEventListener('click', handler);
-    }, 10);
-}
-
-/** Remove small widget */
-function removeSmallWidget() {
-    const widget = document.getElementById('smallConfirmWidget');
-    if (widget) widget.remove();
 }
 
 /** Cancel client request */
@@ -2958,31 +2901,23 @@ async function submitClientReply(requestId) {
     if (!textarea || !fileInput) return;
     
     const text = textarea.value.trim();
-    const files = fileInput.files;
     
-    if (!text && files.length === 0) {
+    // Collect photos ONLY from preview files (fileInput.files === preview files)
+    const photoUrls = [];
+    if (clientReplyPreviewFiles[requestId]) {
+        for (let i = 0; i < clientReplyPreviewFiles[requestId].length; i++) {
+            const previewFile = clientReplyPreviewFiles[requestId][i];
+            const url = await uploadSupportPhoto(previewFile.file, i + 300);
+            if (url) photoUrls.push(url);
+        }
+    }
+    
+    if (!text && photoUrls.length === 0) {
         alert('Введите текст ответа или приложите фото');
         return;
     }
     
     try {
-        const photoUrls = [];
-        for (let i = 0; i < files.length; i++) {
-            const url = await uploadSupportPhoto(files[i], i + 300);
-            if (url) photoUrls.push(url);
-        }
-        
-        // Also include preview files
-        if (clientReplyPreviewFiles[requestId]) {
-            for (let i = 0; i < clientReplyPreviewFiles[requestId].length; i++) {
-                const previewFile = clientReplyPreviewFiles[requestId][i];
-                if (previewFile.file && !photoUrls.includes(URL.revokeObjectURL)) {
-                    const url = await uploadSupportPhoto(previewFile.file, i + 400);
-                    if (url) photoUrls.push(url);
-                }
-            }
-        }
-        
         const { error } = await db
             .from('support_requests')
             .update({ 
@@ -2996,11 +2931,20 @@ async function submitClientReply(requestId) {
         
         if (error) throw error;
         
+        // Add to conversation thread
+        await addSupportMessage(requestId, 'client', text, photoUrls);
+        
         // Clean up preview files
         if (clientReplyPreviewFiles[requestId]) {
             clientReplyPreviewFiles[requestId].forEach(f => URL.revokeObjectURL(f.url));
             delete clientReplyPreviewFiles[requestId];
         }
+        
+        // Reset form
+        textarea.value = '';
+        fileInput.value = '';
+        const previewContainer = document.getElementById(`clientReplyPreview_${requestId}`);
+        if (previewContainer) { previewContainer.style.display = 'none'; previewContainer.innerHTML = ''; }
         
         // Reload my requests
         loadMySupportRequests();
