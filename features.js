@@ -979,20 +979,6 @@ function openHelpContactForm() {
         contactForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 }
-    if (topicSelect) topicSelect.selectedIndex = 0;
-    
-    if (contactForm) {
-        contactForm.classList.add('active');
-        contactForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-    
-    // Reset files
-    helpFormFiles = [];
-    const fileInput = document.getElementById('helpFormFileInput');
-    if (fileInput) fileInput.value = '';
-    const previews = document.getElementById('helpFormPreviews');
-    if (previews) previews.style.display = 'none';
-}
 
 /** Compress image to JPEG blob — adaptive quality based on original size */
 function compressImage(file, maxWidth, quality) {
