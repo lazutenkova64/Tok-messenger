@@ -2702,15 +2702,25 @@ function showCancelConfirmWidget(requestId, event) {
         }
     };
     
-    // Assign handlers
-    document.getElementById('smallCancelBtn').onclick = cancelHandler;
-    document.getElementById('smallConfirmBtn').onclick = confirmHandler;
+    // Assign handlers — use widget.querySelector (not document.getElementById)
+    // to avoid finding stale elements from previous widgets
+    const cancelBtn = widget.querySelector('#smallCancelBtn');
+    const confirmBtn = widget.querySelector('#smallConfirmBtn');
+    console.log('[support] cancel widget cancelBtn:', cancelBtn);
+    console.log('[support] cancel widget confirmBtn:', confirmBtn);
+    
+    if (cancelBtn) cancelBtn.onclick = cancelHandler;
+    if (confirmBtn) confirmBtn.onclick = confirmHandler;
     
     // Hover effects
-    document.getElementById('smallCancelBtn').onmouseover = () => document.getElementById('smallCancelBtn').style.background = 'rgba(255,255,255,0.1)';
-    document.getElementById('smallCancelBtn').onmouseout = () => document.getElementById('smallCancelBtn').style.background = 'rgba(255,255,255,0.05)';
-    document.getElementById('smallConfirmBtn').onmouseover = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(255,152,0,1)';
-    document.getElementById('smallConfirmBtn').onmouseout = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(255,152,0,0.85)';
+    if (cancelBtn) {
+        cancelBtn.onmouseover = () => cancelBtn.style.background = 'rgba(255,255,255,0.1)';
+        cancelBtn.onmouseout = () => cancelBtn.style.background = 'rgba(255,255,255,0.05)';
+    }
+    if (confirmBtn) {
+        confirmBtn.onmouseover = () => confirmBtn.style.background = 'rgba(255,152,0,1)';
+        confirmBtn.onmouseout = () => confirmBtn.style.background = 'rgba(255,152,0,0.85)';
+    }
     
     // Add outside click handler
     document.addEventListener('click', outsideHandler);
@@ -2779,15 +2789,25 @@ function showClientDeleteConfirmWidget(requestId, event) {
         }
     };
     
-    // Assign handlers
-    document.getElementById('smallCancelBtn').onclick = cancelHandler;
-    document.getElementById('smallConfirmBtn').onclick = confirmHandler;
+    // Assign handlers — use widget.querySelector (not document.getElementById)
+    // to avoid finding stale elements from previous widgets
+    const cancelBtn = widget.querySelector('#smallCancelBtn');
+    const confirmBtn = widget.querySelector('#smallConfirmBtn');
+    console.log('[support] delete widget cancelBtn:', cancelBtn);
+    console.log('[support] delete widget confirmBtn:', confirmBtn);
+    
+    if (cancelBtn) cancelBtn.onclick = cancelHandler;
+    if (confirmBtn) confirmBtn.onclick = confirmHandler;
     
     // Hover effects
-    document.getElementById('smallCancelBtn').onmouseover = () => document.getElementById('smallCancelBtn').style.background = 'rgba(255,255,255,0.1)';
-    document.getElementById('smallCancelBtn').onmouseout = () => document.getElementById('smallCancelBtn').style.background = 'rgba(255,255,255,0.05)';
-    document.getElementById('smallConfirmBtn').onmouseover = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(244,67,54,1)';
-    document.getElementById('smallConfirmBtn').onmouseout = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(244,67,54,0.85)';
+    if (cancelBtn) {
+        cancelBtn.onmouseover = () => cancelBtn.style.background = 'rgba(255,255,255,0.1)';
+        cancelBtn.onmouseout = () => cancelBtn.style.background = 'rgba(255,255,255,0.05)';
+    }
+    if (confirmBtn) {
+        confirmBtn.onmouseover = () => confirmBtn.style.background = 'rgba(244,67,54,1)';
+        confirmBtn.onmouseout = () => confirmBtn.style.background = 'rgba(244,67,54,0.85)';
+    }
     
     // Add outside click handler
     document.addEventListener('click', outsideHandler);
