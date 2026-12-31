@@ -2048,7 +2048,7 @@ function closeMenuOnClickOutside() {
 async function loadConversationThread(requestId) {
     try {
         const { data, error } = await db
-            .from('support_messages')
+            .from('support_request_messages')
             .select('*')
             .eq('request_id', requestId)
             .order('created_at', { ascending: true });
@@ -2069,8 +2069,8 @@ async function loadConversationThread(requestId) {
 async function addSupportMessage(requestId, sender, text, photos = []) {
     try {
         const { error } = await db
-            .from('support_messages')
-            .insert({ request_id: requestId, sender, text, photos });
+            .from('support_request_messages')
+            .insert({ request_id: requestId, sender, text, photos: JSON.stringify(photos) });
         
         if (error) throw error;
         
@@ -2085,7 +2085,7 @@ async function addSupportMessage(requestId, sender, text, photos = []) {
 async function deleteSupportMessage(messageId) {
     try {
         const { error } = await db
-            .from('support_messages')
+            .from('support_request_messages')
             .delete()
             .eq('id', messageId);
         
@@ -2755,10 +2755,6 @@ function removeSmallWidget(handler) {
     if (handler) {
         document.removeEventListener('click', handler);
     }
-}
-        };
-        document.addEventListener('click', handler);
-    }, 10);
 }
 
 /** Show delete confirmation widget (small, near cursor) */
