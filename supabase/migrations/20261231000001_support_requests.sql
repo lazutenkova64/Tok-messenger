@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS support_requests (
     id BIGSERIAL PRIMARY KEY,
     topic TEXT NOT NULL DEFAULT 'question',
     text TEXT,
-    telegram TEXT NOT NULL,
+    telegram TEXT,
     photos TEXT[] DEFAULT ARRAY[]::TEXT[],
     user_id UUID NOT NULL,
     username TEXT NOT NULL,

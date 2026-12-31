@@ -942,7 +942,6 @@ function openHelpContactForm() {
     const formSuccess = document.getElementById('helpFormSuccess');
     const textarea = document.getElementById('helpFormTextarea');
     const topicSelect = document.getElementById('helpFormTopic');
-    const telegramInput = document.getElementById('helpFormTelegram');
     
     if (formSuccess) formSuccess.classList.remove('active');
     
@@ -952,7 +951,6 @@ function openHelpContactForm() {
         updateHelpFormCounter();
     }
     if (topicSelect) topicSelect.selectedIndex = 0;
-    if (telegramInput) telegramInput.value = '';
     
     if (contactForm) {
         contactForm.classList.add('active');
@@ -1141,7 +1139,6 @@ async function uploadSupportPhoto(blob, index) {
 async function submitHelpForm() {
     const textarea = document.getElementById('helpFormTextarea');
     const topicSelect = document.getElementById('helpFormTopic');
-    const telegramInput = document.getElementById('helpFormTelegram');
     const contactForm = document.getElementById('helpContactForm');
     const formSuccess = document.getElementById('helpFormSuccess');
     const formError = document.getElementById('helpFormError');
@@ -1151,20 +1148,11 @@ async function submitHelpForm() {
     if (formError) { formError.style.display = 'none'; formError.textContent = ''; }
     
     const text = textarea ? textarea.value.trim() : '';
-    const telegram = telegramInput ? telegramInput.value.trim() : '';
     const topic = topicSelect ? topicSelect.value : 'question';
     
     if (!text && helpFormFiles.length === 0) {
         if (formError) {
             formError.textContent = 'Введите описание или приложите скриншот';
-            formError.style.display = 'block';
-        }
-        return;
-    }
-    
-    if (!telegram) {
-        if (formError) {
-            formError.textContent = 'Укажите ваш @ в Telegram для связи';
             formError.style.display = 'block';
         }
         return;
@@ -1190,7 +1178,7 @@ async function submitHelpForm() {
             .insert([{
                 topic: topic,
                 text: text || null,
-                telegram: telegram,
+                telegram: null,
                 photos: photoUrls,
                 user_id: currentUser.id,
                 username: currentUser.name,
@@ -1218,7 +1206,6 @@ async function submitHelpForm() {
         
         // Reset form
         if (textarea) textarea.value = '';
-        if (telegramInput) telegramInput.value = '';
         if (topicSelect) topicSelect.selectedIndex = 0;
         updateHelpFormCounter();
         
@@ -1481,7 +1468,7 @@ function openSupportRequestsPanel() {
 
 /** Close support requests panel */
 function closeSupportRequestsPanel() {
-    showSidebarPanel('chats');
+    showSidebarPanel('support');
 }
 
 // Export sidebar panel and help functions

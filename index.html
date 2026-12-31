@@ -467,8 +467,6 @@
                         </div>
                         <textarea class="help-form-textarea" id="helpFormTextarea" placeholder="Опишите вашу проблему или вопрос..." maxlength="500" oninput="updateHelpFormCounter()"></textarea>
 
-                        <div class="help-form-label" style="margin-top: 12px;">Ваш @ в Telegram (для связи)</div>
-                        <input type="text" class="help-form-input" id="helpFormTelegram" placeholder="@username" maxlength="30" style="width: 100%; padding: 12px 14px; border: 1px solid var(--glass-border); border-radius: 12px; color: var(--text-primary); font-size: 14px; background: rgba(255, 255, 255, 0.05); box-sizing: border-box; outline: none; transition: border-color 0.2s ease;">
                         <div class="help-form-error" id="helpFormError" style="display: none; color: var(--accent-red); font-size: 12px; margin-top: 4px;"></div>
 
                         <div class="help-form-label" style="margin-top: 12px;">Скриншоты (до 5, необязательно)</div>
@@ -493,7 +491,7 @@
             </div>
 
             <!-- Support Requests Panel (Admin Only) -->
-            <div class="support-requests-panel" id="supportRequestsPanel" style="display:none;flex-direction:column;flex:1;overflow:hidden;">
+            <div class="support-requests-panel" id="supportRequestsPanel" style="flex-direction:column;flex:1;overflow:hidden;">
                 <!-- Header -->
                 <div class="support-requests-header">
                     <div style="display:flex;align-items:center;gap:10px;">
