@@ -2551,9 +2551,15 @@ function showClientContextMenuFromData(event, requestId, request) {
         cancelBtn.onmouseover = () => cancelBtn.style.background = 'rgba(255,152,0,0.15)';
         cancelBtn.onmouseout = () => cancelBtn.style.background = 'transparent';
         cancelBtn.onclick = () => {
-            console.log('[support] cancel btn clicked, requestId:', requestId);
+            console.log('[support] cancel btn clicked, requestId:', requestId, 'event:', event);
+            console.log('[support] showCancelConfirmWidget function:', typeof showCancelConfirmWidget);
             menu.remove();
-            showCancelConfirmWidget(requestId, event);
+            try {
+                showCancelConfirmWidget(requestId, event);
+                console.log('[support] showCancelConfirmWidget called OK');
+            } catch (e) {
+                console.error('[support] showCancelConfirmWidget error:', e);
+            }
         };
         menu.appendChild(cancelBtn);
     }
@@ -2570,9 +2576,15 @@ function showClientContextMenuFromData(event, requestId, request) {
         deleteBtn.onmouseover = () => deleteBtn.style.background = 'rgba(255,80,80,0.15)';
         deleteBtn.onmouseout = () => deleteBtn.style.background = 'transparent';
         deleteBtn.onclick = () => {
-            console.log('[support] delete btn clicked, requestId:', requestId);
+            console.log('[support] delete btn clicked, requestId:', requestId, 'event:', event);
+            console.log('[support] showClientDeleteConfirmWidget function:', typeof showClientDeleteConfirmWidget);
             menu.remove();
-            showClientDeleteConfirmWidget(requestId, event);
+            try {
+                showClientDeleteConfirmWidget(requestId, event);
+                console.log('[support] showClientDeleteConfirmWidget called OK');
+            } catch (e) {
+                console.error('[support] showClientDeleteConfirmWidget error:', e);
+            }
         };
         menu.appendChild(deleteBtn);
     }
@@ -2632,6 +2644,7 @@ function showClientContextMenuFromData(event, requestId, request) {
 
 /** Show cancel confirmation widget (small, near cursor) */
 function showCancelConfirmWidget(requestId, event) {
+    console.log('[support] showCancelConfirmWidget called, requestId:', requestId, 'event:', event);
     removeSmallWidget();
     
     const widget = document.createElement('div');
@@ -2708,6 +2721,7 @@ function showCancelConfirmWidget(requestId, event) {
 
 /** Show delete confirmation widget (small, near cursor) */
 function showClientDeleteConfirmWidget(requestId, event) {
+    console.log('[support] showClientDeleteConfirmWidget called, requestId:', requestId, 'event:', event);
     removeSmallWidget();
     
     const widget = document.createElement('div');
