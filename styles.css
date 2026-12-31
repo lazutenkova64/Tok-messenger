@@ -4036,6 +4036,17 @@
     display: flex;
 }
 
+/* My support requests panel */
+.my-support-requests-panel {
+    display: none;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+}
+.my-support-requests-panel.active {
+    display: flex;
+}
+
 /* User reply box */
 .user-reply-box {
     animation: fadeIn 0.3s ease;
