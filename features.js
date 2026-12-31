@@ -2210,12 +2210,38 @@ function handleAdminReplyFiles(event) {
         const url = URL.createObjectURL(file);
         adminReplyFiles.push({ file, url });
         
+        const imgWrapper = document.createElement('div');
+        imgWrapper.style.cssText = 'position:relative;display:inline-block;';
+        
         const img = document.createElement('img');
         img.src = url;
-        img.style.cssText = 'width:60px;height:60px;object-fit:cover;border-radius:8px;';
-        previews.appendChild(img);
+        img.style.cssText = 'width:60px;height:60px;object-fit:cover;border-radius:8px;cursor:pointer;';
+        img.onclick = () => openSupportPhotoViewer(url);
+        
+        const removeBtn = document.createElement('button');
+        removeBtn.textContent = '✕';
+        removeBtn.style.cssText = 'position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:rgba(255,0,0,0.8);color:#fff;border:none;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;';
+        removeBtn.onclick = (e) => {
+            e.stopPropagation();
+            const idx = adminReplyFiles.findIndex(f => f.url === url);
+            if (idx > -1) {
+                URL.revokeObjectURL(adminReplyFiles[idx].url);
+                adminReplyFiles.splice(idx, 1);
+                imgWrapper.remove();
+                if (adminReplyFiles.length === 0) {
+                    previews.style.display = 'none';
+                }
+            }
+        };
+        
+        imgWrapper.appendChild(img);
+        imgWrapper.appendChild(removeBtn);
+        previews.appendChild(imgWrapper);
     }
+    
     previews.style.display = 'flex';
+    // Reset file input
+    event.target.value = '';
 }
 
 /** Submit admin reply from sidebar panel */
@@ -2648,18 +2674,88 @@ function showCancelConfirmWidget(requestId, event) {
     
     document.body.appendChild(widget);
     
-    document.getElementById('smallCancelBtn').onclick = () => removeSmallWidget();
+    let widgetClickHandler = null;
+    
+    document.getElementById('smallCancelBtn').onclick = () => {
+        removeSmallWidget(widgetClickHandler);
+    };
     document.getElementById('smallConfirmBtn').onclick = () => {
-        removeSmallWidget();
+        removeSmallWidget(widgetClickHandler);
         cancelClientRequest(requestId);
     };
     
-    setTimeout(() => {
-        const handler = (e) => {
-            if (!widget.contains(e.target)) {
-                removeSmallWidget();
-                document.removeEventListener('click', handler);
-            }
+    widgetClickHandler = (e) => {
+        if (!widget.contains(e.target)) {
+            removeSmallWidget(null);
+        }
+    };
+    document.addEventListener('click', widgetClickHandler);
+}
+
+/** Show delete confirmation widget (small, near cursor) */
+function showClientDeleteConfirmWidget(requestId, event) {
+    removeSmallWidget();
+    
+    const widget = document.createElement('div');
+    widget.id = 'smallConfirmWidget';
+    widget.style.cssText = `
+        position:fixed;
+        left:${Math.min(event?.clientX || 300, window.innerWidth - 320)}px;
+        top:${Math.min(event?.clientY || 300, window.innerHeight - 200)}px;
+        background:rgba(30,30,30,0.98);
+        border:1px solid rgba(255,255,255,0.15);
+        border-radius:12px;
+        padding:16px;
+        min-width:280px;
+        z-index:100003;
+        box-shadow:0 8px 32px rgba(0,0,0,0.5);
+    `;
+    
+    widget.innerHTML = `
+        <div style="font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:8px;">
+            🗑 Удалить обращение?
+        </div>
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;line-height:1.4;">
+            Обращение будет удалено. Вы согласны?
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button id="smallCancelBtn" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:13px;cursor:pointer;">
+                Отмена
+            </button>
+            <button id="smallConfirmBtn" style="padding:8px 16px;border-radius:8px;border:none;background:var(--accent-red);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">
+                Удалить
+            </button>
+        </div>
+    `;
+    
+    document.body.appendChild(widget);
+    
+    let widgetClickHandler = null;
+    
+    document.getElementById('smallCancelBtn').onclick = () => {
+        removeSmallWidget(widgetClickHandler);
+    };
+    document.getElementById('smallConfirmBtn').onclick = () => {
+        removeSmallWidget(widgetClickHandler);
+        deleteClientRequest(requestId);
+    };
+    
+    widgetClickHandler = (e) => {
+        if (!widget.contains(e.target)) {
+            removeSmallWidget(null);
+        }
+    };
+    document.addEventListener('click', widgetClickHandler);
+}
+
+/** Remove small widget and its click handler */
+function removeSmallWidget(handler) {
+    const widget = document.getElementById('smallConfirmWidget');
+    if (widget) widget.remove();
+    if (handler) {
+        document.removeEventListener('click', handler);
+    }
+}
         };
         document.addEventListener('click', handler);
     }, 10);
@@ -2689,7 +2785,7 @@ function showClientDeleteConfirmWidget(requestId, event) {
             🗑 Удалить обращение?
         </div>
         <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;line-height:1.4;">
-            Обращение будет удалено из вашего списка. У админа статус → «Удалён».
+            Обращение будет удалено. Вы согласны?
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
             <button id="smallCancelBtn" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:var(--text-primary);font-size:13px;cursor:pointer;">
