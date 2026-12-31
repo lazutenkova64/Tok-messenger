@@ -1887,7 +1887,7 @@ function showSupportRequestContextMenu(event, request) {
 
 /** Show context menu for individual support request (right click) */
 function showIndividualRequestContextMenu(event, requestId) {
-    closeMenuOnClickOutside();
+    closeAllContextMenus();
     
     const request = supportRequestsData.find(r => r.id == requestId);
     if (!request) return;
@@ -1974,7 +1974,7 @@ function showIndividualRequestContextMenu(event, requestId) {
 
 /** Show context menu for user group (right click on group header) */
 function showGroupContextMenu(event, group) {
-    closeMenuOnClickOutside();
+    closeAllContextMenus();
     
     const menu = document.createElement('div');
     menu.className = 'support-context-menu';
@@ -2038,10 +2038,9 @@ function showGroupContextMenu(event, group) {
     }, 10);
 }
 
-/** Close context menu on click outside */
-function closeMenuOnClickOutside() {
-    const existing = document.querySelector('.support-context-menu');
-    if (existing) existing.remove();
+/** Close all context menus */
+function closeAllContextMenus() {
+    document.querySelectorAll('.support-context-menu, .client-context-menu').forEach(m => m.remove());
 }
 
 /** Load conversation thread for a request */
@@ -2505,7 +2504,7 @@ function closeMySupportRequestsPanel() {
 
 /** Show context menu for client request (right click) */
 function showClientRequestContextMenu(event, requestId, requestObj) {
-    closeMenuOnClickOutside();
+    closeAllContextMenus();
     
     let request = requestObj;
     if (!request) {
@@ -2613,15 +2612,20 @@ function showClientContextMenuFromData(event, requestId, request) {
     
     document.body.appendChild(menu);
     
-    setTimeout(() => {
-        const handler = (e) => {
-            if (!menu.contains(e.target)) {
-                menu.remove();
-                document.removeEventListener('click', handler);
-            }
-        };
-        document.addEventListener('click', handler);
-    }, 10);
+    // Store handler for cleanup
+    let menuClickHandler = null;
+    
+    menuClickHandler = (e) => {
+        if (!menu.contains(e.target)) {
+            menu.remove();
+            document.removeEventListener('click', menuClickHandler);
+        }
+    };
+    
+    // Use requestAnimationFrame to ensure menu is in DOM before adding listener
+    requestAnimationFrame(() => {
+        document.addEventListener('click', menuClickHandler);
+    });
 }
 
 /** Show cancel confirmation widget (small, near cursor) */
@@ -2664,15 +2668,25 @@ function showCancelConfirmWidget(requestId, event) {
     
     document.body.appendChild(widget);
     
-    let widgetClickHandler = null;
-    
-    document.getElementById('smallCancelBtn').onclick = () => {
-        removeSmallWidget(widgetClickHandler);
+    // Define handler BEFORE assigning to buttons
+    const cancelHandler = () => {
+        removeSmallWidget();
     };
-    document.getElementById('smallConfirmBtn').onclick = () => {
-        removeSmallWidget(widgetClickHandler);
+    
+    const confirmHandler = () => {
+        removeSmallWidget();
         cancelClientRequest(requestId);
     };
+    
+    const outsideHandler = (e) => {
+        if (!widget.contains(e.target)) {
+            removeSmallWidget();
+        }
+    };
+    
+    // Assign handlers
+    document.getElementById('smallCancelBtn').onclick = cancelHandler;
+    document.getElementById('smallConfirmBtn').onclick = confirmHandler;
     
     // Hover effects
     document.getElementById('smallCancelBtn').onmouseover = () => document.getElementById('smallCancelBtn').style.background = 'rgba(255,255,255,0.1)';
@@ -2680,12 +2694,11 @@ function showCancelConfirmWidget(requestId, event) {
     document.getElementById('smallConfirmBtn').onmouseover = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(255,152,0,1)';
     document.getElementById('smallConfirmBtn').onmouseout = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(255,152,0,0.85)';
     
-    widgetClickHandler = (e) => {
-        if (!widget.contains(e.target)) {
-            removeSmallWidget(null);
-        }
-    };
-    document.addEventListener('click', widgetClickHandler);
+    // Add outside click handler
+    document.addEventListener('click', outsideHandler);
+    
+    // Store handler reference for cleanup
+    widget._outsideHandler = outsideHandler;
 }
 
 /** Show delete confirmation widget (small, near cursor) */
@@ -2728,15 +2741,25 @@ function showClientDeleteConfirmWidget(requestId, event) {
     
     document.body.appendChild(widget);
     
-    let widgetClickHandler = null;
-    
-    document.getElementById('smallCancelBtn').onclick = () => {
-        removeSmallWidget(widgetClickHandler);
+    // Define handler BEFORE assigning to buttons
+    const cancelHandler = () => {
+        removeSmallWidget();
     };
-    document.getElementById('smallConfirmBtn').onclick = () => {
-        removeSmallWidget(widgetClickHandler);
+    
+    const confirmHandler = () => {
+        removeSmallWidget();
         deleteClientRequest(requestId);
     };
+    
+    const outsideHandler = (e) => {
+        if (!widget.contains(e.target)) {
+            removeSmallWidget();
+        }
+    };
+    
+    // Assign handlers
+    document.getElementById('smallCancelBtn').onclick = cancelHandler;
+    document.getElementById('smallConfirmBtn').onclick = confirmHandler;
     
     // Hover effects
     document.getElementById('smallCancelBtn').onmouseover = () => document.getElementById('smallCancelBtn').style.background = 'rgba(255,255,255,0.1)';
@@ -2744,20 +2767,23 @@ function showClientDeleteConfirmWidget(requestId, event) {
     document.getElementById('smallConfirmBtn').onmouseover = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(244,67,54,1)';
     document.getElementById('smallConfirmBtn').onmouseout = () => document.getElementById('smallConfirmBtn').style.background = 'rgba(244,67,54,0.85)';
     
-    widgetClickHandler = (e) => {
-        if (!widget.contains(e.target)) {
-            removeSmallWidget(null);
-        }
-    };
-    document.addEventListener('click', widgetClickHandler);
+    // Add outside click handler
+    document.addEventListener('click', outsideHandler);
+    
+    // Store handler reference for cleanup
+    widget._outsideHandler = outsideHandler;
 }
 
 /** Remove small widget and its click handler */
-function removeSmallWidget(handler) {
+function removeSmallWidget() {
     const widget = document.getElementById('smallConfirmWidget');
-    if (widget) widget.remove();
-    if (handler) {
-        document.removeEventListener('click', handler);
+    if (widget) {
+        // Remove stored outside click handler
+        if (widget._outsideHandler) {
+            document.removeEventListener('click', widget._outsideHandler);
+            widget._outsideHandler = null;
+        }
+        widget.remove();
     }
 }
 
