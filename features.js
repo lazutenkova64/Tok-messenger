@@ -1176,7 +1176,6 @@ async function submitHelpForm() {
         const supportRecord = {
             topic: topic,
             text: text || null,
-            telegram: null,
             photos: photoUrls,
             user_id: currentUser.id,
             username: currentUser.name,
