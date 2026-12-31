@@ -1419,61 +1419,6 @@ function renderSupportRequests() {
         container.appendChild(div);
     });
 }
-    
-    if (filtered.length === 0) {
-        container.innerHTML = '<div class="empty-state">Нет обращений</div>';
-        return;
-    }
-    
-    container.innerHTML = '';
-    filtered.forEach(request => {
-        const div = document.createElement('div');
-        div.className = 'support-request-item';
-        div.dataset.id = request.id;
-        
-        const timeStr = request.created_at 
-            ? new Date(request.created_at).toLocaleString('ru-RU', { 
-                day: '2-digit', month: '2-digit', year: 'numeric', 
-                hour: '2-digit', minute: '2-digit' 
-            }) : '';
-        
-        const photosHtml = (request.photos && request.photos.length > 0)
-            ? `<div class="support-request-photos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-                    ${request.photos.map((url, i) => 
-                        `<img src="${url}" class="support-request-photo-thumb" onclick="openSupportRequestLightbox('${url}')" alt="Фото ${i+1}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">`
-                    ).join('')}
-               </div>`
-            : '';
-        
-        const textHtml = request.text 
-            ? `<div class="support-request-text" style="margin:8px 0;padding:10px;background:rgba(255,255,255,0.04);border-radius:8px;font-size:14px;line-height:1.5;white-space:pre-wrap;max-height:150px;overflow-y:auto;">${escapeHtml(request.text)}</div>`
-            : '';
-        
-        div.innerHTML = `
-            <div class="support-request-header">
-                <div class="support-request-meta">
-                    <span class="support-request-topic">${getTopicLabel(request.topic)}</span>
-                    <span class="support-request-status ${getStatusClass(request.status)}" onclick="cycleSupportRequestStatus(${request.id})" style="cursor:pointer;" title="Нажмите для смены статуса">${getStatusLabel(request.status)}</span>
-                </div>
-                <span class="support-request-time" style="font-size:11px;color:var(--text-secondary);">${timeStr}</span>
-            </div>
-            ${textHtml}
-            ${photosHtml}
-            <div class="support-request-user" style="margin-top:8px;font-size:13px;color:var(--text-secondary);">
-                <span>👤 ${escapeHtml(request.username)} (@${escapeHtml(request.handle)})</span>
-                ${request.email ? `<span style="margin-left:8px;">📧 ${escapeHtml(request.email)}</span>` : ''}
-            </div>
-        `;
-        
-        // Context menu on right click
-        div.addEventListener('contextmenu', (e) => {
-            e.preventDefault();
-            showSupportRequestContextMenu(e, request);
-        });
-        
-        container.appendChild(div);
-    });
-}
 
 /** Cycle support request status: new → in_progress → done → new */
 async function cycleSupportRequestStatus(requestId) {
