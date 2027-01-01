@@ -2551,15 +2551,9 @@ function showClientContextMenuFromData(event, requestId, request) {
         cancelBtn.onmouseover = () => cancelBtn.style.background = 'rgba(255,152,0,0.15)';
         cancelBtn.onmouseout = () => cancelBtn.style.background = 'transparent';
         cancelBtn.onclick = () => {
-            console.log('[support] cancel btn clicked, requestId:', requestId, 'event:', event);
-            console.log('[support] showCancelConfirmWidget function:', typeof showCancelConfirmWidget);
+            console.log('[menu] cancel btn clicked, requestId:', requestId);
             menu.remove();
-            try {
-                showCancelConfirmWidget(requestId, event);
-                console.log('[support] showCancelConfirmWidget called OK');
-            } catch (e) {
-                console.error('[support] showCancelConfirmWidget error:', e);
-            }
+            showConfirmWidget(requestId, 'cancel', event);
         };
         menu.appendChild(cancelBtn);
     }
@@ -2576,15 +2570,9 @@ function showClientContextMenuFromData(event, requestId, request) {
         deleteBtn.onmouseover = () => deleteBtn.style.background = 'rgba(255,80,80,0.15)';
         deleteBtn.onmouseout = () => deleteBtn.style.background = 'transparent';
         deleteBtn.onclick = () => {
-            console.log('[support] delete btn clicked, requestId:', requestId, 'event:', event);
-            console.log('[support] showClientDeleteConfirmWidget function:', typeof showClientDeleteConfirmWidget);
+            console.log('[menu] delete btn clicked, requestId:', requestId);
             menu.remove();
-            try {
-                showClientDeleteConfirmWidget(requestId, event);
-                console.log('[support] showClientDeleteConfirmWidget called OK');
-            } catch (e) {
-                console.error('[support] showClientDeleteConfirmWidget error:', e);
-            }
+            showConfirmWidget(requestId, 'delete', event);
         };
         menu.appendChild(deleteBtn);
     }
@@ -2642,357 +2630,231 @@ function showClientContextMenuFromData(event, requestId, request) {
     });
 }
 
-/** Show cancel confirmation widget (small, near cursor) */
-function showCancelConfirmWidget(requestId, event) {
-    console.log('[support] showCancelConfirmWidget called, requestId:', requestId, 'event:', event);
-    removeSmallWidget();
+// ========== CLIENT CONFIRM WIDGET (SINGLE VERSION) ==========
+
+/** Current widget instance (for cleanup) */
+let _currentConfirmWidget = null;
+let _currentConfirmOutsideHandler = null;
+
+/**
+ * Show confirmation widget (single unified version)
+ * @param {string} requestId - ID of the support request
+ * @param {'cancel'|'delete'} action - Action to perform
+ * @param {MouseEvent} event - Mouse event for positioning
+ */
+function showConfirmWidget(requestId, action, event) {
+    console.log('[confirm-widget] showConfirmWidget called, requestId:', requestId, 'action:', action);
     
+    // Clean up previous widget
+    _removeConfirmWidget();
+    
+    // Validate requestId
+    if (!requestId || requestId === '') {
+        console.error('[confirm-widget] FATAL: requestId is invalid:', requestId);
+        alert('Ошибка: ID обращения не определён');
+        return;
+    }
+    
+    // Validate action
+    if (action !== 'cancel' && action !== 'delete') {
+        console.error('[confirm-widget] FATAL: action must be "cancel" or "delete", got:', action);
+        return;
+    }
+    
+    // Create widget
     const widget = document.createElement('div');
-    widget.id = 'smallConfirmWidget';
+    widget.id = 'confirmWidget';
     widget.style.cssText = `
         position:fixed;
-        left:${Math.min(event?.clientX || 300, window.innerWidth - 320)}px;
-        top:${Math.min(event?.clientY || 300, window.innerHeight - 200)}px;
+        left:${Math.min((event?.clientX || 300), window.innerWidth - 300)}px;
+        top:${Math.min((event?.clientY || 300), window.innerHeight - 180)}px;
         background:rgba(20,20,20,0.95);
         border:1px solid rgba(255,255,255,0.12);
         border-radius:14px;
         padding:18px;
-        min-width:280px;
-        max-width:340px;
+        min-width:260px;
+        max-width:320px;
         z-index:100003;
         backdrop-filter:blur(20px);
         box-shadow:0 12px 40px rgba(0,0,0,0.6);
     `;
     
+    // Set content based on action
+    const isCancel = action === 'cancel';
+    const title = isCancel ? '⏹ Отменить обращение?' : '🗑 Удалить обращение?';
+    const subtitle = isCancel 
+        ? 'Вы можете возобновить обращение позже.' 
+        : 'Обращение будет удалено. Вы согласны?';
+    const confirmText = isCancel ? 'Отменить' : 'Удалить';
+    const confirmBg = isCancel ? 'rgba(255,152,0,0.85)' : 'rgba(244,67,54,0.85)';
+    const confirmHover = isCancel ? 'rgba(255,152,0,1)' : 'rgba(244,67,54,1)';
+    
     widget.innerHTML = `
         <div style="font-size:16px;font-weight:600;color:var(--text-primary);margin-bottom:8px;">
-            ⏹ Отменить обращение?
+            ${title}
         </div>
         <div style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;line-height:1.4;">
-            Вы можете возобновить обращение позже.
+            ${subtitle}
         </div>
         <div style="display:flex;gap:10px;justify-content:flex-end;">
-            <button id="smallCancelBtn" style="padding:9px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:var(--text-primary);font-size:13px;cursor:pointer;transition:background 0.2s;">
+            <button id="confirmCancelBtn" style="padding:9px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:var(--text-primary);font-size:13px;cursor:pointer;transition:background 0.2s;">
                 Отмена
             </button>
-            <button id="smallConfirmBtn" style="padding:9px 18px;border-radius:10px;border:none;background:rgba(255,152,0,0.85);color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:background 0.2s;">
-                Отменить
+            <button id="confirmConfirmBtn" style="padding:9px 18px;border-radius:10px;border:none;background:${confirmBg};color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:background 0.2s;">
+                ${confirmText}
             </button>
         </div>
     `;
     
     document.body.appendChild(widget);
+    _currentConfirmWidget = widget;
     
-    // Define handler BEFORE assigning to buttons
+    // Get button references
+    const cancelBtn = widget.querySelector('#confirmCancelBtn');
+    const confirmBtn = widget.querySelector('#confirmConfirmBtn');
+    
+    console.log('[confirm-widget] cancelBtn:', cancelBtn);
+    console.log('[confirm-widget] confirmBtn:', confirmBtn);
+    
+    // Cancel handler — close widget without action
     const cancelHandler = () => {
-        console.log('[support] cancel widget cancel clicked');
-        removeSmallWidget();
+        console.log('[confirm-widget] cancel clicked, closing widget');
+        _removeConfirmWidget();
     };
     
+    // Confirm handler — execute action
     const confirmHandler = async () => {
-        console.log('========== [DEBUG] cancel confirmBtn clicked ==========');
-        console.log('[DEBUG] requestId type:', typeof requestId, 'value:', requestId);
-        console.log('[DEBUG] requestId is undefined:', requestId === undefined);
-        console.log('[DEBUG] requestId is null:', requestId === null);
-        console.log('[DEBUG] requestId is empty string:', requestId === '');
-        console.log('[DEBUG] window.cancelClientRequest:', typeof window.cancelClientRequest);
-        console.log('[DEBUG] cancelClientRequest function:', cancelClientRequest);
-        removeSmallWidget();
-        console.log('[DEBUG] widget removed, calling cancelClientRequest...');
+        console.log('[confirm-widget] confirm clicked, requestId:', requestId, 'action:', action);
+        _removeConfirmWidget();
+        
         try {
-            const result = await cancelClientRequest(requestId);
-            console.log('[DEBUG] cancelClientRequest returned:', result);
-            console.log('========== [DEBUG] cancel SUCCESS ==========');
+            if (action === 'cancel') {
+                console.log('[confirm-widget] calling cancelClientRequest...');
+                await cancelClientRequest(requestId);
+                console.log('[confirm-widget] cancel SUCCESS');
+            } else {
+                console.log('[confirm-widget] calling deleteClientRequest...');
+                await deleteClientRequest(requestId);
+                console.log('[confirm-widget] delete SUCCESS');
+            }
         } catch (e) {
-            console.error('[DEBUG] cancel error from handler:', e);
-            console.error('[DEBUG] error stack:', e.stack);
-            alert('Ошибка при отмене обращения: ' + e.message);
+            console.error('[confirm-widget] action error:', e);
+            alert('Ошибка: ' + e.message);
         }
     };
     
+    // Outside click handler — close widget
     const outsideHandler = (e) => {
         if (!widget.contains(e.target)) {
-            removeSmallWidget();
+            _removeConfirmWidget();
         }
     };
     
-    // Assign handlers — use widget.querySelector (not document.getElementById)
-    // to avoid finding stale elements from previous widgets
-    const cancelBtn = widget.querySelector('#smallCancelBtn');
-    const confirmBtn = widget.querySelector('#smallConfirmBtn');
-    console.log('[support] cancel widget cancelBtn:', cancelBtn);
-    console.log('[support] cancel widget confirmBtn:', confirmBtn);
-    
+    // Assign handlers
     if (cancelBtn) {
         cancelBtn.onclick = cancelHandler;
-        console.log('[support] cancelBtn.onclick assigned:', cancelBtn.onclick);
-    }
-    if (confirmBtn) {
-        confirmBtn.onclick = confirmHandler;
-        console.log('[support] confirmBtn.onclick assigned:', confirmBtn.onclick);
-    }
-    
-    // Hover effects
-    if (cancelBtn) {
         cancelBtn.onmouseover = () => cancelBtn.style.background = 'rgba(255,255,255,0.1)';
         cancelBtn.onmouseout = () => cancelBtn.style.background = 'rgba(255,255,255,0.05)';
     }
+    
     if (confirmBtn) {
-        confirmBtn.onmouseover = () => confirmBtn.style.background = 'rgba(255,152,0,1)';
-        confirmBtn.onmouseout = () => confirmBtn.style.background = 'rgba(255,152,0,0.85)';
+        confirmBtn.onclick = confirmHandler;
+        confirmBtn.onmouseover = () => confirmBtn.style.background = confirmHover;
+        confirmBtn.onmouseout = () => confirmBtn.style.background = confirmBg;
     }
     
     // Add outside click handler
     document.addEventListener('click', outsideHandler);
-    
-    // Store handler reference for cleanup
-    widget._outsideHandler = outsideHandler;
+    _currentConfirmOutsideHandler = outsideHandler;
 }
 
-/** Show delete confirmation widget (small, near cursor) */
-function showClientDeleteConfirmWidget(requestId, event) {
-    console.log('[support] showClientDeleteConfirmWidget called, requestId:', requestId, 'event:', event);
-    removeSmallWidget();
-    
-    const widget = document.createElement('div');
-    widget.id = 'smallConfirmWidget';
-    widget.style.cssText = `
-        position:fixed;
-        left:${Math.min(event?.clientX || 300, window.innerWidth - 320)}px;
-        top:${Math.min(event?.clientY || 300, window.innerHeight - 200)}px;
-        background:rgba(20,20,20,0.95);
-        border:1px solid rgba(255,255,255,0.12);
-        border-radius:14px;
-        padding:18px;
-        min-width:280px;
-        max-width:340px;
-        z-index:100003;
-        backdrop-filter:blur(20px);
-        box-shadow:0 12px 40px rgba(0,0,0,0.6);
-    `;
-    
-    widget.innerHTML = `
-        <div style="font-size:16px;font-weight:600;color:var(--text-primary);margin-bottom:8px;">
-            🗑 Удалить обращение?
-        </div>
-        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;line-height:1.4;">
-            Обращение будет удалено. Вы согласны?
-        </div>
-        <div style="display:flex;gap:10px;justify-content:flex-end;">
-            <button id="smallCancelBtn" style="padding:9px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:var(--text-primary);font-size:13px;cursor:pointer;transition:background 0.2s;">
-                Отмена
-            </button>
-            <button id="smallConfirmBtn" style="padding:9px 18px;border-radius:10px;border:none;background:rgba(244,67,54,0.85);color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:background 0.2s;">
-                Удалить
-            </button>
-        </div>
-    `;
-    
-    document.body.appendChild(widget);
-    
-    // Define handler BEFORE assigning to buttons
-    const cancelHandler = () => {
-        console.log('[support] delete widget cancel clicked');
-        removeSmallWidget();
-    };
-    
-    const confirmHandler = async () => {
-        console.log('========== [DEBUG] delete confirmBtn clicked ==========');
-        console.log('[DEBUG] requestId type:', typeof requestId, 'value:', requestId);
-        console.log('[DEBUG] requestId is undefined:', requestId === undefined);
-        console.log('[DEBUG] requestId is null:', requestId === null);
-        console.log('[DEBUG] requestId is empty string:', requestId === '');
-        console.log('[DEBUG] window.deleteClientRequest:', typeof window.deleteClientRequest);
-        console.log('[DEBUG] deleteClientRequest function:', deleteClientRequest);
-        removeSmallWidget();
-        console.log('[DEBUG] widget removed, calling deleteClientRequest...');
-        try {
-            const result = await deleteClientRequest(requestId);
-            console.log('[DEBUG] deleteClientRequest returned:', result);
-            console.log('========== [DEBUG] delete SUCCESS ==========');
-        } catch (e) {
-            console.error('[DEBUG] delete error from handler:', e);
-            console.error('[DEBUG] error stack:', e.stack);
-            alert('Ошибка при удалении обращения: ' + e.message);
+/** Remove confirm widget and its event listeners */
+function _removeConfirmWidget() {
+    if (_currentConfirmWidget) {
+        if (_currentConfirmOutsideHandler) {
+            document.removeEventListener('click', _currentConfirmOutsideHandler);
+            _currentConfirmOutsideHandler = null;
         }
-    };
-    
-    const outsideHandler = (e) => {
-        if (!widget.contains(e.target)) {
-            removeSmallWidget();
-        }
-    };
-    
-    // Assign handlers — use widget.querySelector (not document.getElementById)
-    // to avoid finding stale elements from previous widgets
-    const cancelBtn = widget.querySelector('#smallCancelBtn');
-    const confirmBtn = widget.querySelector('#smallConfirmBtn');
-    console.log('[support] cancel widget cancelBtn:', cancelBtn);
-    console.log('[support] cancel widget confirmBtn:', confirmBtn);
-    
-    if (cancelBtn) {
-        cancelBtn.onclick = cancelHandler;
-        console.log('[support] cancelBtn.onclick assigned:', cancelBtn.onclick);
-    }
-    if (confirmBtn) {
-        confirmBtn.onclick = confirmHandler;
-        console.log('[support] confirmBtn.onclick assigned:', confirmBtn.onclick);
-    }
-    
-    // Hover effects
-    if (cancelBtn) {
-        cancelBtn.onmouseover = () => cancelBtn.style.background = 'rgba(255,255,255,0.1)';
-        cancelBtn.onmouseout = () => cancelBtn.style.background = 'rgba(255,255,255,0.05)';
-    }
-    if (confirmBtn) {
-        confirmBtn.onmouseover = () => confirmBtn.style.background = 'rgba(244,67,54,1)';
-        confirmBtn.onmouseout = () => confirmBtn.style.background = 'rgba(244,67,54,0.85)';
-    }
-    
-    // Add outside click handler
-    document.addEventListener('click', outsideHandler);
-    
-    // Store handler reference for cleanup
-    widget._outsideHandler = outsideHandler;
-}
-
-/** Remove small widget and its click handler */
-function removeSmallWidget() {
-    const widget = document.getElementById('smallConfirmWidget');
-    if (widget) {
-        // Remove stored outside click handler
-        if (widget._outsideHandler) {
-            document.removeEventListener('click', widget._outsideHandler);
-            widget._outsideHandler = null;
-        }
-        widget.remove();
+        _currentConfirmWidget.remove();
+        _currentConfirmWidget = null;
     }
 }
 
 /** Cancel client request */
 async function cancelClientRequest(requestId) {
-    console.log('========== [DEBUG] cancelClientRequest ENTRY ==========');
-    console.log('[DEBUG] cancelClientRequest requestId type:', typeof requestId);
-    console.log('[DEBUG] cancelClientRequest requestId value:', requestId);
-    console.log('[DEBUG] cancelClientRequest requestId === undefined:', requestId === undefined);
-    console.log('[DEBUG] cancelClientRequest requestId === null:', requestId === null);
-    console.log('[DEBUG] typeof db:', typeof db);
-    console.log('[DEBUG] db is Supabase client:', db && typeof db.from === 'function');
-    
-    if (requestId === undefined || requestId === null || requestId === '') {
-        console.error('[DEBUG] FATAL: requestId is invalid! Cannot proceed.');
-        throw new Error('requestId is invalid: ' + requestId);
-    }
+    console.log('[cancel] cancelClientRequest called, requestId:', requestId);
     
     if (!db || typeof db.from !== 'function') {
-        console.error('[DEBUG] FATAL: db is not initialized! Cannot proceed.');
         throw new Error('Supabase client (db) is not initialized');
     }
     
-    try {
-        console.log('[DEBUG] Building update query...');
-        console.log('[DEBUG] Table: support_requests');
-        console.log('[DEBUG] Update: { status: "cancelled", cancelled_at: ... }');
-        console.log('[DEBUG] Filter: eq(id,', requestId, ')');
-        
-        const { data, error } = await db
-            .from('support_requests')
-            .update({ status: 'cancelled', cancelled_at: new Date().toISOString() })
-            .eq('id', requestId);
-        
-        console.log('[DEBUG] Query completed.');
-        console.log('[DEBUG] data:', data);
-        console.log('[DEBUG] error:', error);
-        
-        if (error) {
-            console.error('[DEBUG] PATCH error:', error);
-            console.error('[DEBUG] error code:', error.code);
-            console.error('[DEBUG] error details:', error.details);
-            console.error('[DEBUG] error hint:', error.hint);
-            throw error;
-        }
-        
-        console.log('[DEBUG] update succeeded, data:', data);
-        
-        // Update local data
-        const req = supportRequestsData.find(r => r.id == requestId);
-        if (req) { req.status = 'cancelled'; req.cancelled_at = new Date().toISOString(); }
-        
-        // Also update my requests cache
-        if (myRequestsCache) {
-            const myReq = myRequestsCache.find(r => r.id == requestId);
-            if (myReq) { myReq.status = 'cancelled'; myReq.cancelled_at = new Date().toISOString(); }
-        }
-        
-        loadMySupportRequests();
-        console.log('[support-requests] client cancelled:', requestId);
-    } catch (e) {
-        console.error('[support-requests] cancel error:', e);
-        alert('Ошибка при отмене обращения: ' + e.message);
+    const { data, error } = await db
+        .from('support_requests')
+        .update({ status: 'cancelled', cancelled_at: new Date().toISOString() })
+        .eq('id', requestId);
+    
+    if (error) {
+        console.error('[cancel] PATCH error:', error);
+        throw error;
     }
+    
+    console.log('[cancel] update succeeded, data:', data);
+    
+    // Update local data
+    const req = supportRequestsData?.find(r => r.id == requestId);
+    if (req) { req.status = 'cancelled'; req.cancelled_at = new Date().toISOString(); }
+    
+    if (myRequestsCache) {
+        const myReq = myRequestsCache.find(r => r.id == requestId);
+        if (myReq) { myReq.status = 'cancelled'; myReq.cancelled_at = new Date().toISOString(); }
+    }
+    
+    loadMySupportRequests();
+    console.log('[cancel] client cancelled:', requestId);
 }
 
 /** Delete client request */
 async function deleteClientRequest(requestId) {
-    console.log('========== [DEBUG] deleteClientRequest ENTRY ==========');
-    console.log('[DEBUG] deleteClientRequest requestId type:', typeof requestId);
-    console.log('[DEBUG] deleteClientRequest requestId value:', requestId);
-    console.log('[DEBUG] deleteClientRequest requestId === undefined:', requestId === undefined);
-    console.log('[DEBUG] deleteClientRequest requestId === null:', requestId === null);
-    console.log('[DEBUG] typeof db:', typeof db);
-    console.log('[DEBUG] db is Supabase client:', db && typeof db.from === 'function');
-    
-    if (requestId === undefined || requestId === null || requestId === '') {
-        console.error('[DEBUG] FATAL: requestId is invalid! Cannot proceed.');
-        throw new Error('requestId is invalid: ' + requestId);
-    }
+    console.log('[delete] deleteClientRequest called, requestId:', requestId);
     
     if (!db || typeof db.from !== 'function') {
-        console.error('[DEBUG] FATAL: db is not initialized! Cannot proceed.');
         throw new Error('Supabase client (db) is not initialized');
     }
     
-    try {
-        console.log('[DEBUG] Building update query...');
-        console.log('[DEBUG] Table: support_requests');
-        console.log('[DEBUG] Update: { status: "deleted" }');
-        console.log('[DEBUG] Filter: eq(id,', requestId, ')');
-        
-        const { data, error } = await db
-            .from('support_requests')
-            .update({ status: 'deleted' })
-            .eq('id', requestId);
-        
-        console.log('[DEBUG] Query completed.');
-        console.log('[DEBUG] data:', data);
-        console.log('[DEBUG] error:', error);
-        
-        if (error) {
-            console.error('[DEBUG] PATCH error:', error);
-            console.error('[DEBUG] error code:', error.code);
-            console.error('[DEBUG] error details:', error.details);
-            console.error('[DEBUG] error hint:', error.hint);
-            throw error;
-        }
-        
-        console.log('[DEBUG] delete update succeeded, data:', data);
-        
-        // Update local data
-        const req = supportRequestsData.find(r => r.id == requestId);
-        if (req) req.status = 'deleted';
-        
-        if (myRequestsCache) {
-            const myReq = myRequestsCache.find(r => r.id == requestId);
-            if (myReq) myReq.status = 'deleted';
-        }
-        
-        loadMySupportRequests();
-        console.log('[support-requests] client deleted:', requestId);
-    } catch (e) {
-        console.error('[support-requests] delete error:', e);
-        alert('Ошибка при удалении обращения: ' + e.message);
+    const { data, error } = await db
+        .from('support_requests')
+        .update({ status: 'deleted' })
+        .eq('id', requestId);
+    
+    if (error) {
+        console.error('[delete] PATCH error:', error);
+        throw error;
     }
+    
+    console.log('[delete] update succeeded, data:', data);
+    
+    // Update local data
+    const req = supportRequestsData?.find(r => r.id == requestId);
+    if (req) req.status = 'deleted';
+    
+    if (myRequestsCache) {
+        const myReq = myRequestsCache.find(r => r.id == requestId);
+        if (myReq) myReq.status = 'deleted';
+    }
+    
+    loadMySupportRequests();
+    console.log('[delete] client deleted:', requestId);
 }
+
+
+
+
+
+
+
+
+
+
 
 /** Resume client request */
 async function resumeClientRequest(requestId) {
@@ -3248,7 +3110,7 @@ window.handleClientReplyPhotoPreview = handleClientReplyPhotoPreview;
 window.loadConversationThread = loadConversationThread;
 window.addSupportMessage = addSupportMessage;
 window.deleteSupportMessage = deleteSupportMessage;
-window.removeSmallWidget = removeSmallWidget;
+window.showConfirmWidget = showConfirmWidget;
 
 // User my requests
 window.loadMySupportRequests = loadMySupportRequests;
@@ -3266,8 +3128,6 @@ window.deleteClientRequest = deleteClientRequest;
 window.resumeClientRequest = resumeClientRequest;
 window.markRequestRead = markRequestRead;
 window.markRequestUnread = markRequestUnread;
-window.showCancelConfirmWidget = showCancelConfirmWidget;
-window.showClientDeleteConfirmWidget = showClientDeleteConfirmWidget;
 window.submitClientReply = submitClientReply;
 
 // Periodic cleanup of old resolved requests (every 5 minutes)
