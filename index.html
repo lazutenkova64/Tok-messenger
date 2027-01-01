@@ -2822,7 +2822,6 @@
                     
                     Object.keys(messages).forEach(chatId => {
                         messages[chatId].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-                        messages[chatId].reverse();
                     });
                 }
                 
@@ -3694,9 +3693,9 @@
             }
         }
 
-        function markAllMessagesAsRead(chatId) {
+        async function markAllMessagesAsRead(chatId) {
             unreadCounts[chatId] = 0;
-            markMessagesAsRead(chatId);
+            await markMessagesAsRead(chatId);
             updateChatsList();
             updateAppBadge();
         }
@@ -5652,7 +5651,19 @@
                     .in('id', unreadIds).is('read_at', null);
             } catch (e) { console.warn('[read_at update]', e); }
 
-            // 2) Ably read_receipt — DEPRECATED: Supabase Realtime handles read_at via postgres_changes
+            // 2) Сбрасываем is_unread в chat_members для этого чата
+            try {
+                await db.from('chat_members')
+                    .update({ is_unread: false })
+                    .eq('chat_id', chatId)
+                    .eq('user_id', currentUser.id);
+            } catch (e) { console.warn('[is_unread update]', e); }
+
+            // 2b) Обновляем локальный флаг is_unread в myChats
+            const localChat = myChats?.find(c => c.id === chatId);
+            if (localChat) localChat.is_unread = false;
+
+            // 3) Ably read_receipt — DEPRECATED: Supabase Realtime handles read_at via postgres_changes
             /*
             if (ably && currentChat && !currentChat.is_public) {
                 const bySender = {};
