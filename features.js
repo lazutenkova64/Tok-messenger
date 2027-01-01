@@ -2689,11 +2689,16 @@ function showCancelConfirmWidget(requestId, event) {
         removeSmallWidget();
     };
     
-    const confirmHandler = () => {
+    const confirmHandler = async () => {
         console.log('[support] cancel widget confirm clicked, requestId:', requestId);
         removeSmallWidget();
         console.log('[support] calling cancelClientRequest...');
-        cancelClientRequest(requestId);
+        try {
+            await cancelClientRequest(requestId);
+        } catch (e) {
+            console.error('[support] cancel error from handler:', e);
+            alert('Ошибка при отмене обращения: ' + e.message);
+        }
     };
     
     const outsideHandler = (e) => {
@@ -2709,8 +2714,14 @@ function showCancelConfirmWidget(requestId, event) {
     console.log('[support] cancel widget cancelBtn:', cancelBtn);
     console.log('[support] cancel widget confirmBtn:', confirmBtn);
     
-    if (cancelBtn) cancelBtn.onclick = cancelHandler;
-    if (confirmBtn) confirmBtn.onclick = confirmHandler;
+    if (cancelBtn) {
+        cancelBtn.onclick = cancelHandler;
+        console.log('[support] cancelBtn.onclick assigned:', cancelBtn.onclick);
+    }
+    if (confirmBtn) {
+        confirmBtn.onclick = confirmHandler;
+        console.log('[support] confirmBtn.onclick assigned:', confirmBtn.onclick);
+    }
     
     // Hover effects
     if (cancelBtn) {
@@ -2776,11 +2787,16 @@ function showClientDeleteConfirmWidget(requestId, event) {
         removeSmallWidget();
     };
     
-    const confirmHandler = () => {
+    const confirmHandler = async () => {
         console.log('[support] delete widget confirm clicked, requestId:', requestId);
         removeSmallWidget();
         console.log('[support] calling deleteClientRequest...');
-        deleteClientRequest(requestId);
+        try {
+            await deleteClientRequest(requestId);
+        } catch (e) {
+            console.error('[support] delete error from handler:', e);
+            alert('Ошибка при удалении обращения: ' + e.message);
+        }
     };
     
     const outsideHandler = (e) => {
@@ -2793,11 +2809,17 @@ function showClientDeleteConfirmWidget(requestId, event) {
     // to avoid finding stale elements from previous widgets
     const cancelBtn = widget.querySelector('#smallCancelBtn');
     const confirmBtn = widget.querySelector('#smallConfirmBtn');
-    console.log('[support] delete widget cancelBtn:', cancelBtn);
-    console.log('[support] delete widget confirmBtn:', confirmBtn);
+    console.log('[support] cancel widget cancelBtn:', cancelBtn);
+    console.log('[support] cancel widget confirmBtn:', confirmBtn);
     
-    if (cancelBtn) cancelBtn.onclick = cancelHandler;
-    if (confirmBtn) confirmBtn.onclick = confirmHandler;
+    if (cancelBtn) {
+        cancelBtn.onclick = cancelHandler;
+        console.log('[support] cancelBtn.onclick assigned:', cancelBtn.onclick);
+    }
+    if (confirmBtn) {
+        confirmBtn.onclick = confirmHandler;
+        console.log('[support] confirmBtn.onclick assigned:', confirmBtn.onclick);
+    }
     
     // Hover effects
     if (cancelBtn) {
@@ -3169,8 +3191,6 @@ window.markRequestUnread = markRequestUnread;
 window.showCancelConfirmWidget = showCancelConfirmWidget;
 window.showClientDeleteConfirmWidget = showClientDeleteConfirmWidget;
 window.submitClientReply = submitClientReply;
-window.showCancelConfirmWidget = showCancelConfirmWidget;
-window.showClientDeleteConfirmWidget = showClientDeleteConfirmWidget;
 
 // Periodic cleanup of old resolved requests (every 5 minutes)
 setInterval(() => {
