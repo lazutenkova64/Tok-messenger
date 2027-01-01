@@ -2690,13 +2690,22 @@ function showCancelConfirmWidget(requestId, event) {
     };
     
     const confirmHandler = async () => {
-        console.log('[support] cancel widget confirm clicked, requestId:', requestId);
+        console.log('========== [DEBUG] cancel confirmBtn clicked ==========');
+        console.log('[DEBUG] requestId type:', typeof requestId, 'value:', requestId);
+        console.log('[DEBUG] requestId is undefined:', requestId === undefined);
+        console.log('[DEBUG] requestId is null:', requestId === null);
+        console.log('[DEBUG] requestId is empty string:', requestId === '');
+        console.log('[DEBUG] window.cancelClientRequest:', typeof window.cancelClientRequest);
+        console.log('[DEBUG] cancelClientRequest function:', cancelClientRequest);
         removeSmallWidget();
-        console.log('[support] calling cancelClientRequest...');
+        console.log('[DEBUG] widget removed, calling cancelClientRequest...');
         try {
-            await cancelClientRequest(requestId);
+            const result = await cancelClientRequest(requestId);
+            console.log('[DEBUG] cancelClientRequest returned:', result);
+            console.log('========== [DEBUG] cancel SUCCESS ==========');
         } catch (e) {
-            console.error('[support] cancel error from handler:', e);
+            console.error('[DEBUG] cancel error from handler:', e);
+            console.error('[DEBUG] error stack:', e.stack);
             alert('Ошибка при отмене обращения: ' + e.message);
         }
     };
@@ -2788,13 +2797,22 @@ function showClientDeleteConfirmWidget(requestId, event) {
     };
     
     const confirmHandler = async () => {
-        console.log('[support] delete widget confirm clicked, requestId:', requestId);
+        console.log('========== [DEBUG] delete confirmBtn clicked ==========');
+        console.log('[DEBUG] requestId type:', typeof requestId, 'value:', requestId);
+        console.log('[DEBUG] requestId is undefined:', requestId === undefined);
+        console.log('[DEBUG] requestId is null:', requestId === null);
+        console.log('[DEBUG] requestId is empty string:', requestId === '');
+        console.log('[DEBUG] window.deleteClientRequest:', typeof window.deleteClientRequest);
+        console.log('[DEBUG] deleteClientRequest function:', deleteClientRequest);
         removeSmallWidget();
-        console.log('[support] calling deleteClientRequest...');
+        console.log('[DEBUG] widget removed, calling deleteClientRequest...');
         try {
-            await deleteClientRequest(requestId);
+            const result = await deleteClientRequest(requestId);
+            console.log('[DEBUG] deleteClientRequest returned:', result);
+            console.log('========== [DEBUG] delete SUCCESS ==========');
         } catch (e) {
-            console.error('[support] delete error from handler:', e);
+            console.error('[DEBUG] delete error from handler:', e);
+            console.error('[DEBUG] error stack:', e.stack);
             alert('Ошибка при удалении обращения: ' + e.message);
         }
     };
@@ -2853,18 +2871,48 @@ function removeSmallWidget() {
 
 /** Cancel client request */
 async function cancelClientRequest(requestId) {
-    console.log('[support] cancelClientRequest called, requestId:', requestId);
-    console.log('[support] db object:', typeof db);
+    console.log('========== [DEBUG] cancelClientRequest ENTRY ==========');
+    console.log('[DEBUG] cancelClientRequest requestId type:', typeof requestId);
+    console.log('[DEBUG] cancelClientRequest requestId value:', requestId);
+    console.log('[DEBUG] cancelClientRequest requestId === undefined:', requestId === undefined);
+    console.log('[DEBUG] cancelClientRequest requestId === null:', requestId === null);
+    console.log('[DEBUG] typeof db:', typeof db);
+    console.log('[DEBUG] db is Supabase client:', db && typeof db.from === 'function');
+    
+    if (requestId === undefined || requestId === null || requestId === '') {
+        console.error('[DEBUG] FATAL: requestId is invalid! Cannot proceed.');
+        throw new Error('requestId is invalid: ' + requestId);
+    }
+    
+    if (!db || typeof db.from !== 'function') {
+        console.error('[DEBUG] FATAL: db is not initialized! Cannot proceed.');
+        throw new Error('Supabase client (db) is not initialized');
+    }
+    
     try {
-        console.log('[support] sending update request...');
-        const { error } = await db
+        console.log('[DEBUG] Building update query...');
+        console.log('[DEBUG] Table: support_requests');
+        console.log('[DEBUG] Update: { status: "cancelled", cancelled_at: ... }');
+        console.log('[DEBUG] Filter: eq(id,', requestId, ')');
+        
+        const { data, error } = await db
             .from('support_requests')
             .update({ status: 'cancelled', cancelled_at: new Date().toISOString() })
             .eq('id', requestId);
         
-        if (error) throw error;
+        console.log('[DEBUG] Query completed.');
+        console.log('[DEBUG] data:', data);
+        console.log('[DEBUG] error:', error);
         
-        console.log('[support] update succeeded');
+        if (error) {
+            console.error('[DEBUG] PATCH error:', error);
+            console.error('[DEBUG] error code:', error.code);
+            console.error('[DEBUG] error details:', error.details);
+            console.error('[DEBUG] error hint:', error.hint);
+            throw error;
+        }
+        
+        console.log('[DEBUG] update succeeded, data:', data);
         
         // Update local data
         const req = supportRequestsData.find(r => r.id == requestId);
@@ -2886,18 +2934,48 @@ async function cancelClientRequest(requestId) {
 
 /** Delete client request */
 async function deleteClientRequest(requestId) {
-    console.log('[support] deleteClientRequest called, requestId:', requestId);
-    console.log('[support] db object:', typeof db);
+    console.log('========== [DEBUG] deleteClientRequest ENTRY ==========');
+    console.log('[DEBUG] deleteClientRequest requestId type:', typeof requestId);
+    console.log('[DEBUG] deleteClientRequest requestId value:', requestId);
+    console.log('[DEBUG] deleteClientRequest requestId === undefined:', requestId === undefined);
+    console.log('[DEBUG] deleteClientRequest requestId === null:', requestId === null);
+    console.log('[DEBUG] typeof db:', typeof db);
+    console.log('[DEBUG] db is Supabase client:', db && typeof db.from === 'function');
+    
+    if (requestId === undefined || requestId === null || requestId === '') {
+        console.error('[DEBUG] FATAL: requestId is invalid! Cannot proceed.');
+        throw new Error('requestId is invalid: ' + requestId);
+    }
+    
+    if (!db || typeof db.from !== 'function') {
+        console.error('[DEBUG] FATAL: db is not initialized! Cannot proceed.');
+        throw new Error('Supabase client (db) is not initialized');
+    }
+    
     try {
-        console.log('[support] sending delete update request...');
-        const { error } = await db
+        console.log('[DEBUG] Building update query...');
+        console.log('[DEBUG] Table: support_requests');
+        console.log('[DEBUG] Update: { status: "deleted" }');
+        console.log('[DEBUG] Filter: eq(id,', requestId, ')');
+        
+        const { data, error } = await db
             .from('support_requests')
             .update({ status: 'deleted' })
             .eq('id', requestId);
         
-        if (error) throw error;
+        console.log('[DEBUG] Query completed.');
+        console.log('[DEBUG] data:', data);
+        console.log('[DEBUG] error:', error);
         
-        console.log('[support] delete update succeeded');
+        if (error) {
+            console.error('[DEBUG] PATCH error:', error);
+            console.error('[DEBUG] error code:', error.code);
+            console.error('[DEBUG] error details:', error.details);
+            console.error('[DEBUG] error hint:', error.hint);
+            throw error;
+        }
+        
+        console.log('[DEBUG] delete update succeeded, data:', data);
         
         // Update local data
         const req = supportRequestsData.find(r => r.id == requestId);
