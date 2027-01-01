@@ -853,7 +853,7 @@ function scrollToHelpSection(category) {
     });
     
     if (!found) {
-        console.log('[help] No questions found for category:', category);
+        // no questions found
     }
 }
 
@@ -926,8 +926,6 @@ function openHelpPanel() {
     const formSuccess = document.getElementById('helpFormSuccess');
     if (contactForm) contactForm.classList.remove('active');
     if (formSuccess) formSuccess.classList.remove('active');
-    
-    console.log('[help] openHelpPanel called, currentUser:', currentUser ? { id: currentUser.id, is_admin: currentUser.is_admin } : null);
 }
 
 /** Close help panel */
@@ -1262,7 +1260,6 @@ async function submitHelpForm() {
         localStorage.setItem('lastSupportRequestTime', String(Date.now()));
         
         const request = data[0];
-        console.log('[support] Обращение сохранено:', request);
         
         // Update admin badge
         if (currentUser && currentUser.is_admin && typeof updateAdminBadge === 'function') {
@@ -1407,8 +1404,6 @@ async function confirmDeleteRequest(requestId) {
         if (typeof updateAdminBadge === 'function') {
             updateAdminBadge();
         }
-        
-        console.log('[support-requests] deleted via widget:', requestId);
     } catch (e) {
         console.error('[support-requests] delete error:', e);
         alert('Ошибка при удалении обращения');
@@ -1433,8 +1428,6 @@ function cleanupOldResolvedRequests() {
     
     const toClean = [...oldDone, ...oldCancelled];
     if (toClean.length === 0) return;
-    
-    console.log('[support-requests] Cleaning up', toClean.length, 'old resolved requests');
     
     toClean.forEach(async (request) => {
         try {
@@ -1552,7 +1545,6 @@ async function markAllMyRequestsRead() {
         }
         
         loadMySupportRequests();
-        console.log('[support-requests] all marked as read');
     } catch (e) {
         console.error('[support-requests] mark read error:', e);
         alert('Ошибка при отметке прочитанным');
@@ -1777,7 +1769,6 @@ async function cycleSupportRequestStatus(requestId) {
         
         request.status = newStatus;
         renderSupportRequests();
-        console.log('[support-requests] status updated:', requestId, '→', newStatus);
     } catch (e) {
         console.error('[support-requests] status update error:', e);
         alert('Ошибка при обновлении статуса');
@@ -2072,8 +2063,6 @@ async function addSupportMessage(requestId, sender, text, photos = []) {
             .insert({ request_id: requestId, sender, text, photos: JSON.stringify(photos) });
         
         if (error) throw error;
-        
-        console.log('[support-requests] message added:', requestId, sender);
     } catch (e) {
         console.error('[support-requests] add message error:', e);
         throw e;
@@ -2089,8 +2078,6 @@ async function deleteSupportMessage(messageId) {
             .eq('id', messageId);
         
         if (error) throw error;
-        
-        console.log('[support-requests] message deleted:', messageId);
     } catch (e) {
         console.error('[support-requests] delete message error:', e);
         throw e;
@@ -2113,7 +2100,6 @@ async function changeGroupStatus(requestIds, newStatus) {
         });
         
         renderSupportRequests();
-        console.log('[support-requests] group status changed:', requestIds.length, '→', newStatus);
     } catch (e) {
         console.error('[support-requests] group status update error:', e);
         alert('Ошибка при обновлении статуса');
@@ -2158,7 +2144,6 @@ async function deleteGroupRequests(requestIds) {
         supportRequestsData = supportRequestsData.filter(r => !requestIds.includes(r.id));
         renderSupportRequests();
         
-        console.log('[support-requests] deleted group:', requestIds.length, 'requests');
     } catch (e) {
         console.error('[support-requests] delete group error:', e);
         alert('Ошибка при удалении обращений');
@@ -2300,7 +2285,6 @@ async function changeRequestStatus(requestId, newStatus) {
         
         request.status = newStatus;
         renderSupportRequests();
-        console.log('[support-requests] status changed:', requestId, '→', newStatus);
     } catch (e) {
         console.error('[support-requests] status update error:', e);
         alert('Ошибка при обновлении статуса');
@@ -2551,7 +2535,6 @@ function showClientContextMenuFromData(event, requestId, request) {
         cancelBtn.onmouseover = () => cancelBtn.style.background = 'rgba(255,152,0,0.15)';
         cancelBtn.onmouseout = () => cancelBtn.style.background = 'transparent';
         cancelBtn.onclick = () => {
-            console.log('[menu] cancel btn clicked, requestId:', requestId);
             menu.remove();
             showConfirmWidget(requestId, 'cancel', event);
         };
@@ -2570,7 +2553,6 @@ function showClientContextMenuFromData(event, requestId, request) {
         deleteBtn.onmouseover = () => deleteBtn.style.background = 'rgba(255,80,80,0.15)';
         deleteBtn.onmouseout = () => deleteBtn.style.background = 'transparent';
         deleteBtn.onclick = () => {
-            console.log('[menu] delete btn clicked, requestId:', requestId);
             menu.remove();
             showConfirmWidget(requestId, 'delete', event);
         };
@@ -2642,7 +2624,6 @@ let _currentConfirmWidget = null;
  * @param {MouseEvent} event - Mouse event for positioning
  */
 function showConfirmWidget(requestId, action, event) {
-    console.log('[confirm-widget] showConfirmWidget called, requestId:', requestId, 'action:', action);
     
     // Clean up previous widget
     _removeConfirmWidget();
@@ -2712,9 +2693,6 @@ function showConfirmWidget(requestId, action, event) {
     const cancelBtn = widget.querySelector('#confirmCancelBtn');
     const confirmBtn = widget.querySelector('#confirmConfirmBtn');
     
-    console.log('[confirm-widget] cancelBtn:', cancelBtn);
-    console.log('[confirm-widget] confirmBtn:', confirmBtn);
-    
     if (!cancelBtn) {
         console.error('[confirm-widget] FATAL: cancelBtn element not found in widget DOM');
     }
@@ -2724,23 +2702,16 @@ function showConfirmWidget(requestId, action, event) {
     
     // Cancel handler — close widget without action
     cancelBtn.onclick = () => {
-        console.log('[confirm-widget] cancelBtn clicked');
         _removeConfirmWidget();
     };
     
     // Confirm handler — execute action then close
     confirmBtn.onclick = async () => {
-        console.log('[confirm-widget] confirmBtn clicked, requestId:', requestId, 'action:', action);
-        
         try {
             if (action === 'cancel') {
-                console.log('[confirm-widget] calling cancelClientRequest...');
                 await cancelClientRequest(requestId);
-                console.log('[confirm-widget] cancel SUCCESS');
             } else {
-                console.log('[confirm-widget] calling deleteClientRequest...');
                 await deleteClientRequest(requestId);
-                console.log('[confirm-widget] delete SUCCESS');
             }
         } catch (e) {
             console.error('[confirm-widget] action error:', e);
@@ -2762,7 +2733,6 @@ function _removeConfirmWidget() {
 
 /** Cancel client request */
 async function cancelClientRequest(requestId) {
-    console.log('[cancel] cancelClientRequest called, requestId:', requestId);
     
     if (!db || typeof db.from !== 'function') {
         throw new Error('Supabase client (db) is not initialized');
@@ -2778,8 +2748,6 @@ async function cancelClientRequest(requestId) {
         throw error;
     }
     
-    console.log('[cancel] update succeeded, data:', data);
-    
     // Update local data
     const req = supportRequestsData?.find(r => r.id == requestId);
     if (req) { req.status = 'cancelled'; req.cancelled_at = new Date().toISOString(); }
@@ -2790,12 +2758,10 @@ async function cancelClientRequest(requestId) {
     }
     
     loadMySupportRequests();
-    console.log('[cancel] client cancelled:', requestId);
 }
 
 /** Delete client request */
 async function deleteClientRequest(requestId) {
-    console.log('[delete] deleteClientRequest called, requestId:', requestId);
     
     if (!db || typeof db.from !== 'function') {
         throw new Error('Supabase client (db) is not initialized');
@@ -2811,8 +2777,6 @@ async function deleteClientRequest(requestId) {
         throw error;
     }
     
-    console.log('[delete] update succeeded, data:', data);
-    
     // Update local data
     const req = supportRequestsData?.find(r => r.id == requestId);
     if (req) req.status = 'deleted';
@@ -2823,7 +2787,6 @@ async function deleteClientRequest(requestId) {
     }
     
     loadMySupportRequests();
-    console.log('[delete] client deleted:', requestId);
 }
 
 
@@ -2856,7 +2819,6 @@ async function resumeClientRequest(requestId) {
         }
         
         loadMySupportRequests();
-        console.log('[support-requests] client resumed:', requestId);
     } catch (e) {
         console.error('[support-requests] resume error:', e);
         alert('Ошибка при возобновлении обращения');
@@ -2968,8 +2930,6 @@ async function submitClientReply(requestId) {
         
         // Reload my requests
         loadMySupportRequests();
-        
-        console.log('[support-requests] client replied:', requestId);
     } catch (e) {
         console.error('[support-requests] client reply error:', e);
         alert('Ошибка при отправке ответа');
