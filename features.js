@@ -2634,7 +2634,6 @@ function showClientContextMenuFromData(event, requestId, request) {
 
 /** Current widget instance (for cleanup) */
 let _currentConfirmWidget = null;
-let _currentConfirmOutsideHandler = null;
 
 /**
  * Show confirmation widget (single unified version)
@@ -2724,79 +2723,38 @@ function showConfirmWidget(requestId, action, event) {
     }
     
     // Cancel handler — close widget without action
-    const cancelHandler = (e) => {
-        console.log('[confirm-widget] [cancelHandler] CLICKED, e.target:', e?.target, 'e.target.id:', e?.target?.id);
-        e?.stopPropagation();
-        console.log('[confirm-widget] [cancelHandler] removing widget');
+    cancelBtn.onclick = () => {
+        console.log('[confirm-widget] cancelBtn clicked');
         _removeConfirmWidget();
     };
     
-    // Confirm handler — execute action
-    const confirmHandler = async (e) => {
-        console.log('[confirm-widget] [confirmHandler] CLICKED, requestId:', requestId, 'action:', action, 'e.target:', e?.target);
-        e?.stopPropagation();
-        
-        // Don't remove widget yet — wait for the action to complete
-        // We'll remove it after the PATCH succeeds or fails
+    // Confirm handler — execute action then close
+    confirmBtn.onclick = async () => {
+        console.log('[confirm-widget] confirmBtn clicked, requestId:', requestId, 'action:', action);
         
         try {
             if (action === 'cancel') {
-                console.log('[confirm-widget] [confirmHandler] calling cancelClientRequest...');
+                console.log('[confirm-widget] calling cancelClientRequest...');
                 await cancelClientRequest(requestId);
-                console.log('[confirm-widget] [confirmHandler] cancel SUCCESS');
+                console.log('[confirm-widget] cancel SUCCESS');
             } else {
-                console.log('[confirm-widget] [confirmHandler] calling deleteClientRequest...');
+                console.log('[confirm-widget] calling deleteClientRequest...');
                 await deleteClientRequest(requestId);
-                console.log('[confirm-widget] [confirmHandler] delete SUCCESS');
+                console.log('[confirm-widget] delete SUCCESS');
             }
         } catch (e) {
-            console.error('[confirm-widget] [confirmHandler] action error:', e);
+            console.error('[confirm-widget] action error:', e);
             alert('Ошибка: ' + e.message);
-            // Remove widget on error
-            _removeConfirmWidget();
             return;
         }
         
-        // Remove widget only after success
         _removeConfirmWidget();
     };
-    
-    // Outside click handler — close widget ONLY if click is truly outside
-    const outsideHandler = (e) => {
-        // Don't close if clicking inside the widget (buttons, text, etc.)
-        if (widget && widget.contains(e.target)) {
-            console.log('[confirm-widget] [outsideHandler] click inside widget, ignoring');
-            return;
-        }
-        console.log('[confirm-widget] [outsideHandler] click outside widget, closing');
-        _removeConfirmWidget();
-    };
-    
-    // Assign handlers using addEventListener (more reliable than onclick)
-    if (cancelBtn) {
-        cancelBtn.addEventListener('click', cancelHandler, { capture: true });
-        cancelBtn.addEventListener('mouseover', () => cancelBtn.style.background = 'rgba(255,255,255,0.1)');
-        cancelBtn.addEventListener('mouseout', () => cancelBtn.style.background = 'rgba(255,255,255,0.05)');
-    }
-    
-    if (confirmBtn) {
-        confirmBtn.addEventListener('click', confirmHandler, { capture: true });
-        confirmBtn.addEventListener('mouseover', () => confirmBtn.style.background = confirmHover);
-        confirmBtn.addEventListener('mouseout', () => confirmBtn.style.background = confirmBg);
-    }
-    
-    // Add outside click handler (without capture, so button clicks are handled first)
-    document.addEventListener('click', outsideHandler);
-    _currentConfirmOutsideHandler = outsideHandler;
 }
 
-/** Remove confirm widget and its event listeners */
+/** Remove confirm widget */
 function _removeConfirmWidget() {
     if (_currentConfirmWidget) {
-        if (_currentConfirmOutsideHandler) {
-            document.removeEventListener('click', _currentConfirmOutsideHandler);
-            _currentConfirmOutsideHandler = null;
-        }
         _currentConfirmWidget.remove();
         _currentConfirmWidget = null;
     }
